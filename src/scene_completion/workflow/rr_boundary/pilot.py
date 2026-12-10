@@ -1,0 +1,282 @@
+"""RR scenario grouping and independent cause-level comparison."""
+
+import re
+from collections import Counter
+from pathlib import Path
+
+from scene_completion.infrastructure.storage import fingerprint
+from scene_completion.workflow.rr_boundary import rules, sources
+
+BRANCH = re.compile(r"^-\s+(.+?)(?:[；;→]|->)\s*(.+)$")
+SHARED = re.compile(r"^-\s+统一处理[（(](输入校验|字段约束|数据库异常)[）)]\s*[：:]\s*(.+)$")
+DB_REQUIRED = re.compile(r"^-\s+数据库(?:服务)?(?:必须|应保持)可用[。.]?$")
+
+
+def _id(prefix, *parts):
+    return f"{prefix}-{fingerprint(parts)[:12]}"
+
+
+def _record(channel, interaction, cause, text, expected, refs, **details):
+    outcome = rules.handling(expected)
+    return {
+        "id": details.pop("test_id", None)
+        or _id(channel, interaction, cause, text, expected, refs),
+        "channel": channel,
+        "interaction_id": interaction,
+        "cause": cause,
+        "trigger": text,
+        "expected_result": expected or None,
+        "handling": outcome if expected else None,
+        "path_verified": rules.verified_path(outcome),
+        "source_refs": refs,
+        **details,
+    }
+
+
+def _causes(sections):
+    for ref in sections.get("请求参数", []):
+        if field := sources.FIELD.match(ref["quote"]):
+            for clause in re.split(r"[；;]", field[2]):
+                for cause in rules.positive(field[1], clause.strip()):
+                    yield cause, clause.strip(), ref
+    # Entity rules can be described alongside the response object. Only an
+    # explicit scoped uniqueness rule on a submitted field is projected here.
+    for ref in sections.get("成功响应", []):
+        if field := re.match(r"^-\s+response\.([\w-]+)\s*[（(](.*)[）)]", ref["quote"]):
+            for clause in re.split(r"[；;]", field[2]):
+                for cause in rules.positive(f"body.{field[1]}", clause.strip()):
+                    if (
+                        cause["category"] == rules.FIELD
+                        and cause["rule"] == "unique"
+                        and cause["spec"]
+                    ):
+                        yield cause, clause.strip(), ref
+    for ref in sections.get("业务规则", []):
+        if DB_REQUIRED.fullmatch(ref["quote"]):
+            yield rules.cause(rules.DATABASE, "unavailable"), ref["quote"], ref
+
+
+def _generated(interactions, sections):
+    # A category-wide policy must be independently declared in normal RR
+    # contract text. Neither E nor GT can supply handling for G.
+    policies = {}
+    for ref in sections.get("业务规则", []):
+        if policy := SHARED.fullmatch(ref["quote"]):
+            policies.setdefault(policy[1], []).append((policy[2], ref))
+    found = {}
+    for cause, clause, ref in _causes(sections):
+        anchor = sources.locate(interactions, field=cause["field"], text=ref["quote"])
+        if not anchor and ref in sections.get("成功响应", []):
+            continue  # Fields that are never submitted don't have an input concern.
+        expected, refs = "", [ref]
+        if len(policies.get(cause["category"], [])) == 1:
+            expected, evidence = policies[cause["category"]][0]
+            refs.append(evidence)
+        key = (anchor, fingerprint(cause)) if anchor else (anchor, fingerprint([cause, ref]))
+        if key in found:
+            current = found[key]
+            current["source_refs"].extend(
+                item for item in refs if item not in current["source_refs"]
+            )
+        else:
+            field = cause["field"]
+            trigger = f"{field} 不满足「{clause}」" if field else "数据库不可用"
+            found[key] = _record("G", anchor, cause, trigger, expected, refs)
+    return list(found.values())
+
+
+def _existing(interactions, sections, fields):
+    existing = []
+    for ref in sections.get("已有异常分支", []):
+        match = BRANCH.match(ref["quote"])
+        if not match or not (cause := rules.negative(match[1], fields)):
+            continue
+        trigger = _display_trigger(cause, match[1])
+        anchor = sources.locate(interactions, field=cause["field"], text=match[1])
+        existing.append(_record("E", anchor, cause, trigger, match[2], [ref]))
+    return existing
+
+
+def _display_trigger(cause, original):
+    if cause["category"] == rules.DATABASE:
+        return {
+            "unavailable": "数据库不可用",
+            "update_failed": "数据库更新失败",
+            "write_failed": "数据库写入失败",
+        }[cause["rule"]]
+    return original
+
+
+def _ground(interactions, fields, contract, tests):
+    ground, excluded = [], []
+    for test in tests:
+        location = test["source_location"]
+        test_id = location["extension_id"]
+        cause = rules.negative(test["trigger"], fields)
+        if not cause or test["scenario_type"] in {"normal", "optional"}:
+            excluded.append(
+                {
+                    "id": test_id,
+                    "reason": "成功备选" if test["scenario_type"] == "normal" else "试点范围外",
+                    "source_location": location,
+                }
+            )
+            continue
+        anchor = sources.locate(interactions, field=cause["field"], text=test["trigger"])
+        constraint = (anchor, cause)
+        exclusion = None
+        if cause["category"] == rules.DATABASE and not any(
+            constraint == (row["interaction_id"], row["cause"]) for row in contract
+        ):
+            exclusion = "RR 未声明该数据库触发条件"
+        row = _record(
+            "GT",
+            anchor,
+            cause,
+            _display_trigger(cause, test["trigger"]),
+            test["expected_result"],
+            test["source_refs"],
+            test_id=test_id,
+            source_location=location,
+        )
+        # The shared importer can leave an untyped test pending when the
+        # failure is a user-facing prompt. Keep explicit/ambiguous types intact.
+        untyped = test["classification_reason"].startswith("没有明确场景类型或失败预期")
+        if test["scenario_type"] != "exception" and not (
+            untyped and rules.explicit_ui_failure(row["handling"])
+        ):
+            exclusion = test["classification_reason"]
+        if exclusion:
+            row["pending_reason"] = exclusion
+        ground.append(row)
+    return ground, excluded
+
+
+def _key(row):
+    if row["interaction_id"] and row["path_verified"] and not row.get("pending_reason"):
+        return row["interaction_id"], fingerprint(row["handling"])
+    return None
+
+
+def _concerns(records):
+    concerns = {}
+    for row in records:
+        if not (anchor := row["interaction_id"]) or row.get("pending_reason"):
+            continue
+        category = row["cause"]["category"]
+        concern = concerns.setdefault(
+            (anchor, category),
+            {
+                "id": _id("RR-CP", anchor, category),
+                "interaction_id": anchor,
+                "category": category,
+                "record_ids": [],
+            },
+        )
+        concern["record_ids"].append(row["id"])
+    return list(concerns.values())
+
+
+def _scenarios(records):
+    grouped, pending = {}, []
+    for row in records:
+        if not (key := _key(row)):
+            reason = row.get("pending_reason") or (
+                "缺少唯一 RR 交互" if not row["interaction_id"] else "来源未明确完整处理路径"
+            )
+            pending.append({"record_id": row["id"], "channel": row["channel"], "reason": reason})
+            continue
+        scenario = grouped.setdefault(
+            key,
+            {
+                "id": _id("RR-SC", *key),
+                "interaction_id": row["interaction_id"],
+                "handling": row["handling"],
+                "causes": [],
+            },
+        )
+        if cause := next((c for c in scenario["causes"] if c["cause"] == row["cause"]), None):
+            cause["records"].append(row["id"])
+        else:
+            scenario["causes"].append(
+                {
+                    "cause": row["cause"],
+                    "concern_id": _id("RR-CP", row["interaction_id"], row["cause"]["category"]),
+                    "records": [row["id"]],
+                    "example_trigger": row["trigger"],
+                }
+            )
+    return list(grouped.values()), pending
+
+
+def _compare(ground, existing, generated):
+    decisions = []
+    for gt in ground:
+        decision = {"test_id": gt["id"]}
+        for name, rows in (("E", existing), ("G", generated)):
+            candidates = [
+                row
+                for row in rows
+                if gt["interaction_id"] and row["interaction_id"] == gt["interaction_id"]
+            ]
+            gt_key = _key(gt)
+            same_path = [row for row in candidates if gt_key and _key(row) == gt_key]
+            same_cause = [row for row in candidates if row["cause"] == gt["cause"]]
+            exact = [row for row in same_path if row in same_cause]
+            if exact:
+                status = "匹配"
+            elif not gt_key:
+                status = "GT 处理或挂载待定"
+            elif any(not _key(row) for row in same_cause):
+                status = "原因命中，处理路径待定"
+            elif same_cause:
+                status = "原因命中，处理断言不同"
+            elif same_path:
+                status = "同处理路径，缺该触发原因"
+            else:
+                status = "未找到对应原因和处理路径"
+            decision[name] = {
+                "status": status,
+                "matched_record_ids": [row["id"] for row in exact],
+                "same_path_record_ids": [row["id"] for row in same_path],
+                "same_cause_record_ids": [row["id"] for row in same_cause],
+            }
+        decisions.append(decision)
+    return decisions
+
+
+def run(input_dir, case_id):
+    root = Path(input_dir)
+    title, sections, routes, main = sources.requirements(root, case_id)
+    interactions = sources.interactions(root, case_id, title, routes, main)
+    fields = sorted({field for row in interactions for field in row["fields"]})
+    generated = _generated(interactions, sections)
+    existing = _existing(interactions, sections, fields)
+    ground, excluded = _ground(
+        interactions, fields, existing + generated, sources.tests(root, title)
+    )
+    records = {"G": generated, "E": existing, "GT": ground}
+    evidence = generated + existing + ground
+    scenarios, pending = _scenarios(evidence)
+    comparison = _compare(ground, existing, generated)
+    return {
+        "version": "rr-boundary-pilot-v1",
+        "case": {"id": case_id, "name": title},
+        "model_calls": 0,
+        "interactions": interactions,
+        "records": records,
+        "concerns": _concerns(evidence),
+        "scenarios": scenarios,
+        "pending": pending,
+        "excluded_tests": excluded,
+        "comparison": comparison,
+        "summary": {
+            "records": {channel: len(rows) for channel, rows in records.items()},
+            "scenarios": len(scenarios),
+            "pending_by_channel": dict(Counter(row["channel"] for row in pending)),
+            "test_matches": {
+                channel: dict(Counter(row[channel]["status"] for row in comparison))
+                for channel in ("E", "G")
+            },
+        },
+    }
