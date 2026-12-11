@@ -80,7 +80,21 @@ def _generated(interactions, sections):
             )
         else:
             trigger = rules.failure_condition(cause)
-            found[key] = _record("G", anchor, cause, trigger, expected, refs)
+            found[key] = _record(
+                "G",
+                anchor,
+                cause,
+                trigger,
+                expected,
+                refs,
+                handling_origin="positive_contract"
+                if expected
+                else (
+                    "conflicting_contracts"
+                    if len(policies.get(cause["category"], [])) > 1
+                    else "unspecified"
+                ),
+            )
     return list(found.values())
 
 
@@ -151,12 +165,36 @@ def _ground(interactions, fields, contract, tests):
     return ground, excluded
 
 
-def _key(row):
-    if row.get("scenario_candidate") and row["interaction_id"]:
-        return row["interaction_id"], fingerprint(["candidate", row["cause"]])
+def scenario_key(row):
+    """A scenario is one system treatment path at one interaction."""
     if row["interaction_id"] and row["path_verified"] and not row.get("pending_reason"):
         return row["interaction_id"], fingerprint(row["handling"])
     return None
+
+
+def _generation_handling(records):
+    # These are the method's RR generation policies agreed for this pilot.
+    # They are recommendations, not quoted requirements or recovered test outcomes.
+    validation = "提示校验失败及具体原因；不执行本次业务操作；返回输入步骤"
+    policies = {
+        rules.INPUT: ("rr-validation-reject-return-v1", validation),
+        rules.FIELD: ("rr-validation-reject-return-v1", validation),
+        rules.DATABASE: ("rr-database-stop-v1", "提示数据库访问异常；停止本次业务操作"),
+    }
+    for row in records:
+        if row.get("handling_origin") != "unspecified":
+            continue
+        policy = policies.get(row["cause"]["category"])
+        if not policy:
+            continue
+        policy_id, expected = policy
+        row.update(
+            expected_result=expected,
+            handling=rules.handling(expected),
+            path_verified=True,
+            handling_origin="method_policy",
+            handling_basis={"id": policy_id, "description": expected},
+        )
 
 
 def _concerns(records):
@@ -181,7 +219,7 @@ def _concerns(records):
 def _scenarios(records):
     grouped, pending = {}, []
     for row in records:
-        if not (key := _key(row)):
+        if not (key := scenario_key(row)):
             reason = row.get("pending_reason") or (
                 "缺少唯一 RR 交互" if not row["interaction_id"] else "来源未明确完整处理路径"
             )
@@ -220,15 +258,15 @@ def _compare(ground, existing, generated):
                 for row in rows
                 if gt["interaction_id"] and row["interaction_id"] == gt["interaction_id"]
             ]
-            gt_key = _key(gt)
-            same_path = [row for row in candidates if gt_key and _key(row) == gt_key]
+            gt_key = scenario_key(gt)
+            same_path = [row for row in candidates if gt_key and scenario_key(row) == gt_key]
             same_cause = [row for row in candidates if row["cause"] == gt["cause"]]
             exact = [row for row in same_path if row in same_cause]
             if exact:
                 status = "匹配"
             elif not gt_key:
                 status = "GT 处理或挂载待定"
-            elif any(not _key(row) for row in same_cause):
+            elif any(not scenario_key(row) for row in same_cause):
                 status = "原因命中，处理路径待定"
             elif same_cause:
                 status = "原因命中，处理断言不同"
@@ -253,9 +291,7 @@ def run(input_dir, case_id, *, generation_only=False):
     fields = sorted({field for row in interactions for field in row["fields"]})
     generated = _generated(interactions, sections)
     if generation_only:
-        for record in generated:
-            if not record["path_verified"]:
-                record["scenario_candidate"] = True
+        _generation_handling(generated)
         existing, ground, excluded = [], [], []
     else:
         existing = _existing(interactions, sections, fields)

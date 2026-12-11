@@ -148,3 +148,65 @@ test("G-only view hides comparison columns and keeps generated candidates visibl
   expect(screen.getByText("候选场景 · 处理待补充")).toBeTruthy();
   expect(screen.queryByText(/GT不覆盖/)).toBeNull();
 });
+
+test("G merged scene shows shared treatment and retains each cause", () => {
+  const record: Observation = {
+    id: "G-shared",
+    step_id: "REQ",
+    target: "data",
+    key: "rr.input_validation",
+    label: "输入校验／字段约束",
+    condition: "校验失败",
+    status: "active",
+    source_refs: [],
+    expected: "提示校验失败；不执行本次业务操作；返回输入步骤",
+    concern_ids: ["G-input", "G-field"],
+    handling_status: "method_policy",
+    rr_concern_labels: ["输入校验", "字段约束"],
+    rr_records: ["page < 1", "名称重复"].map((trigger, index) => ({
+      id: String(index),
+      trigger,
+      expected_result: "返回输入步骤",
+      source_refs: [],
+    })),
+  };
+  render(
+    <SsdAlignmentTable
+      rows={[
+        {
+          id: "shared",
+          key: record.key,
+          target: "data",
+          status: "single",
+          cells: { E: [], G: [record], GT: [] },
+        },
+      ]}
+      bundle={{
+        registry: {
+          definitions: { "rr.input_validation": { label: "输入校验" } },
+        },
+      }}
+      layer="scenarios"
+      readonly
+      generatedOnly
+      selected={{ E: [], G: [], GT: [] }}
+      onSelect={vi.fn()}
+      onNew={vi.fn()}
+      onMerge={vi.fn()}
+      onEdit={vi.fn()}
+      onSplit={vi.fn()}
+      onRemove={vi.fn()}
+      onSources={vi.fn()}
+      onMatch={vi.fn()}
+      onScenarios={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("已归并 · 2 个原因")).toBeTruthy();
+  expect(
+    screen.getByText("处理依据 · RR 异常处理策略（方法生成建议）"),
+  ).toBeTruthy();
+  expect(screen.getByText("关联关注点 · 输入校验、字段约束")).toBeTruthy();
+  fireEvent.click(screen.getByText("触发原因与规则依据（2）"));
+  expect(screen.getByText("page < 1")).toBeTruthy();
+  expect(screen.getByText("名称重复")).toBeTruthy();
+});

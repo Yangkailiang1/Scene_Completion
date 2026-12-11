@@ -82,7 +82,7 @@ def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverag
     app.state.workbench.pool.shutdown(wait=False)
 
 
-def test_generation_only_emits_candidates_without_reading_inverse_tests(tmp_path):
+def test_generation_only_merges_causes_without_reading_inverse_tests(tmp_path):
     import shutil
 
     root = tmp_path / "input"
@@ -100,11 +100,19 @@ def test_generation_only_emits_candidates_without_reading_inverse_tests(tmp_path
     assert bundle["rr_comparison"] == []
     assert len(bundle["channels"]["G"]["concerns"]) == 1
     scenes = bundle["channels"]["G"]["scenarios"]
-    assert len(scenes) == 9
+    assert len(scenes) == 1
     assert bundle["channels"]["G"]["pending"] == []
     assert all(s["step_id"] == "RR-002-REQ" for s in scenes)
-    assert {"query.pageSize < 1", "query.pageSize > 100"} <= {s["condition"] for s in scenes}
-    assert all(s["handling_status"] == "unspecified" and s["expected"] == "" for s in scenes)
+    scene = scenes[0]
+    assert scene["condition"] == "输入校验失败"
+    assert len(scene["rr_causes"]) == len(scene["rr_records"]) == 9
+    assert {"query.pageSize < 1", "query.pageSize > 100"} <= {
+        row["trigger"] for row in scene["rr_records"]
+    }
+    assert scene["handling_status"] == "method_policy"
+    assert scene["expected"] == "提示校验失败及具体原因；不执行本次业务操作；返回输入步骤"
+    assert scene["rr_handling"]["response_status"] is None
+    assert scene["rr_handling_bases"][0]["id"] == "rr-validation-reject-return-v1"
     assert all(s["concern_ids"] == [bundle["channels"]["G"]["concerns"][0]["id"]] for s in scenes)
     assert [doc["id"] for doc in bundle["documents"]] == ["系统需求_spec.md"]
     app.state.workbench.pool.shutdown(wait=False)

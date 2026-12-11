@@ -9,6 +9,7 @@ from scene_completion.domain.concern_registry import default_registry
 from scene_completion.domain.ssd.matching import PAIRS
 from scene_completion.infrastructure.storage import fingerprint
 from scene_completion.workflow.rr_boundary import rules, sources
+from scene_completion.workflow.rr_boundary.pilot import scenario_key
 
 KEYS = {
     rules.INPUT: "rr.input_validation",
@@ -231,12 +232,7 @@ def build(root, result):
                 if (channel, anchor, category) in concern_ids
                 else [],
             }
-            if (
-                not anchor
-                or record.get("pending_reason")
-                or not record["path_verified"]
-                and not record.get("scenario_candidate")
-            ):
+            if not scenario_key(record):
                 channels[channel]["pending"].append(
                     {
                         **base,
@@ -251,27 +247,26 @@ def build(root, result):
                     }
                 )
                 continue
-            key = (
-                anchor,
-                category,
-                fingerprint(
-                    record["handling"]
-                    if record["path_verified"]
-                    else ["candidate", record["cause"]]
-                ),
-            )
-            by_path.setdefault(key, []).append(record)
-        for (anchor, category, path_hash), members in by_path.items():
+            by_path.setdefault(scenario_key(record), []).append(record)
+        for (anchor, path_hash), members in by_path.items():
             causes = _unique([row["cause"] for row in members])
+            categories = [
+                category
+                for category in rules.CATEGORIES
+                if any(row["cause"]["category"] == category for row in members)
+            ]
+            category = categories[0]
             base = {
                 "step_id": anchor,
                 "target": "receiver" if category == rules.DATABASE else "data",
                 "key": KEYS[category],
-                "label": category,
+                "label": "／".join(categories),
                 "field_id": None,
-                "concern_ids": [concern_ids[channel, anchor, category]]
-                if (channel, anchor, category) in concern_ids
-                else [],
+                "concern_ids": [
+                    concern_ids[channel, anchor, label]
+                    for label in categories
+                    if (channel, anchor, label) in concern_ids
+                ],
             }
             outcome = members[0]["handling"]
             expected = (
@@ -299,11 +294,9 @@ def build(root, result):
             channels[channel]["scenarios"].append(
                 {
                     **base,
-                    "id": _id(
-                        channel + "-rr-scene", [result["case"]["id"], anchor, category, path_hash]
-                    ),
-                    "condition": members[0]["trigger"]
-                    if outcome is None
+                    "id": _id(channel + "-rr-scene", [result["case"]["id"], anchor, path_hash]),
+                    "condition": "校验失败"
+                    if len(categories) > 1
                     else {
                         rules.INPUT: "输入校验失败",
                         rules.FIELD: "字段约束校验失败",
@@ -321,7 +314,15 @@ def build(root, result):
                     ),
                     "rr_causes": causes,
                     "rr_handling": outcome,
-                    "handling_status": "unspecified" if outcome is None else "documented",
+                    "handling_status": (
+                        "method_policy"
+                        if any(row.get("handling_origin") == "method_policy" for row in members)
+                        else "documented"
+                    ),
+                    "rr_concern_labels": categories,
+                    "rr_handling_bases": _unique(
+                        [row["handling_basis"] for row in members if row.get("handling_basis")]
+                    ),
                     "generation_origin": "deterministic_constraint" if channel == "G" else None,
                     "rr_records": [
                         {

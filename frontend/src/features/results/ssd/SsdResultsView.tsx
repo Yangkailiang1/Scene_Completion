@@ -1912,7 +1912,7 @@ export function SsdResultsView({
                   ? layer === "concerns"
                     ? "本方法识别的关注点及其交互挂载"
                     : layer === "scenarios"
-                      ? "本方法从正向规则生成的候选场景，后续处理缺项单独标注"
+                      ? "本方法按后续处理流程归并的异常场景，具体触发原因保留在场景内"
                       : "正向生成中仍需补充定位或依据的记录"
                   : layer === "concerns"
                     ? "按关注点层级核对 E / G / GT"

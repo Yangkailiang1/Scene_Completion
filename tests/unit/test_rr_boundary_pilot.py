@@ -125,3 +125,59 @@ def test_explicit_ui_failure_is_eligible_without_http_status(tmp_path):
     assert groups[0]["causes"][0]["records"] == ["TEST-UC-002-PAGE_TYPE"]
     assert groups[0]["handling"]["actions"] == ["不执行查询", "返回用户输入参数的步骤"]
     assert any(row["record_id"] == "TEST-UC-002-PAGE_LOW" for row in result["pending"])
+
+
+def test_generation_merges_across_concerns_and_preserves_all_cause_links():
+    from scene_completion.workflow.rr_boundary.pilot import _generation_handling, _record
+    from scene_completion.workflow.rr_boundary.result_bundle import build
+
+    result = run(MINI, "UC-001", generation_only=True)
+    bundle = build(MINI, result)
+    scenes = bundle["channels"]["G"]["scenarios"]
+    assert len(scenes) == 1
+    assert set(scenes[0]["rr_concern_labels"]) == {"输入校验", "字段约束"}
+    assert set(scenes[0]["concern_ids"]) == {
+        row["id"] for row in bundle["channels"]["G"]["concerns"]
+    }
+    assert len(scenes[0]["rr_causes"]) == 12
+
+    # The same method treatment on a different interaction is another scenario.
+    rows = [
+        _record(
+            "G",
+            step,
+            rules.cause("输入校验", "required", "body.name", True),
+            "body.name未提供",
+            "",
+            [],
+            handling_origin="unspecified",
+        )
+        for step in ("REQ1", "REQ2")
+    ]
+    _generation_handling(rows)
+    scenarios, pending = _scenarios(rows)
+    assert len(scenarios) == 2
+    assert not pending
+
+
+def test_different_documented_treatments_override_defaults_and_remain_distinct(tmp_path):
+    from scene_completion.workflow.rr_boundary.result_bundle import build
+
+    root = tmp_path / "input"
+    shutil.copytree(MINI, root)
+    rr = root / "系统需求_spec.md"
+    rr.write_text(
+        rr.read_text().replace(
+            "## UC-002 查询商品列表",
+            "### 业务规则\n"
+            "- 统一处理（输入校验）：返回 HTTP 400；不执行本次操作；返回输入步骤\n"
+            "- 统一处理（字段约束）：返回 HTTP 400；不执行本次操作；停止当前用例\n\n"
+            "## UC-002 查询商品列表",
+        )
+    )
+    result = run(root, "UC-001", generation_only=True)
+    scenes = build(root, result)["channels"]["G"]["scenarios"]
+    assert len(scenes) == 2
+    assert {row["handling_status"] for row in scenes} == {"documented"}
+    assert all(row["rr_handling"]["response_status"] == 400 for row in scenes)
+    assert {row["rr_handling"]["actions"][-1] for row in scenes} == {"返回输入步骤", "停止当前用例"}

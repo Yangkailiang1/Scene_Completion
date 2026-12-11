@@ -753,6 +753,17 @@ export function SsdAlignmentTable({
                                   定位与挂载
                                 </button>
                               )}
+                            {record.handling_status === "method_policy" && (
+                              <p className="ssd-generation-basis">
+                                处理依据 · RR 异常处理策略（方法生成建议）
+                              </p>
+                            )}
+                            {record.rr_concern_labels?.length > 1 && (
+                              <p>
+                                关联关注点 ·{" "}
+                                {record.rr_concern_labels.join("、")}
+                              </p>
+                            )}
                             {!!record.rr_records?.length && (
                               <details className="ssd-member-details">
                                 <summary>
@@ -764,7 +775,9 @@ export function SsdAlignmentTable({
                                 {record.rr_records.map((cause) => (
                                   <div key={cause.id}>
                                     <strong>{cause.trigger}</strong>
-                                    <p>{cause.expected_result}</p>
+                                    {!generatedOnly && (
+                                      <p>{cause.expected_result}</p>
+                                    )}
                                     {cause.comparison && (
                                       <p>
                                         E · {cause.comparison.E.status}
@@ -989,7 +1002,7 @@ export function SsdAlignmentTable({
                                   record.handling_status === "unspecified",
                               )
                             ? "候选场景 · 处理待补充"
-                            : "已生成"
+                            : `已归并 · ${row.cells.G.reduce((sum: number, record: Observation) => sum + (record.rr_records?.length || 1), 0)} 个原因`
                         : row.status === "partial" && row.key?.startsWith("rr.")
                           ? "部分原因对应"
                           : ssdStatusNames[row.status] || row.status}
@@ -1004,7 +1017,12 @@ export function SsdAlignmentTable({
                                   record.handling_status === "unspecified",
                               )
                             ? "失败条件已生成；原文未明确后续处理流程。"
-                            : "处理路径已有正向契约依据"
+                            : row.cells.G.some(
+                                  (record: Observation) =>
+                                    record.handling_status === "method_policy",
+                                )
+                              ? "按本方法生成的共同后续处理流程归并"
+                              : "处理路径已有正向契约依据"
                         : row.reason}
                     </p>
                     {scopedDrafts.map((d) => (
