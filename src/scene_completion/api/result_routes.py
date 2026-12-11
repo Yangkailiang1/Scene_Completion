@@ -17,11 +17,7 @@ def register(app, service):
 
     @app.get("/api/projects/{rid}/ssd-results")
     def ssd_result_index(rid: str):
-        project = service.run_dir(rid)
-        rr_results = project / "rr-boundary" / "results.json"
-        if rr_results.exists():
-            return read_json(rr_results)
-        return ssd_results.index(project)
+        return ssd_results.index(service.run_dir(rid))
 
     @app.get("/api/projects/{rid}/results/{case_id}/editor")
     def ssd_editor(rid: str, case_id: str, revision: str | None = None, compact: bool = False):

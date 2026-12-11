@@ -80,6 +80,18 @@ export type Step = {
   [key: string]: any;
 };
 export type Observation = {
+  rr_records?: {
+    id: string;
+    trigger: string;
+    expected_result: string | null;
+    source_refs: {
+      source_id: string;
+      line_start: number;
+      line_end: number;
+      quote: string;
+    }[];
+    comparison?: { E: { status: string }; G: { status: string } };
+  }[];
   id: string;
   step_id?: string;
   target?: string;

@@ -146,6 +146,13 @@ def conflicting_pairs(bundle):
 
 
 def same_failure_text(left, right, *, require_text=True):
+    if "rr_causes" in left or "rr_causes" in right:
+        from scene_completion.infrastructure.identity import fingerprint
+
+        if {fingerprint(c) for c in left.get("rr_causes", [])} != {
+            fingerprint(c) for c in right.get("rr_causes", [])
+        } or left.get("rr_handling") != right.get("rr_handling"):
+            return False
     condition = _text(left.get("condition") or "")
     expected = _text(left.get("expected") or "")
     return (

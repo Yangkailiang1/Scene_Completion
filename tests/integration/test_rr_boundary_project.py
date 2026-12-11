@@ -4,24 +4,79 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from scene_completion.api.application import create_app
+from scene_completion.domain.ssd.matching import same_failure_text
 
 REPO = Path(__file__).resolve().parents[2]
 
 
-def test_rr_project_results_are_persisted_and_isolated_from_other_projects(tmp_path):
+def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverage(tmp_path):
     publish = runpy.run_path(str(REPO / "tools/rr_boundary_project.py"))["publish"]
     project = publish(
         tmp_path, REPO / "datasets/mini-mall/输入文件", ["UC-001", "UC-002"], "RR验证"
     )
     app = create_app(tmp_path)
     client = TestClient(app)
-    result = client.get(f"/api/projects/{project['id']}/ssd-results")
+    prefix = f"/api/projects/{project['id']}"
+    result = client.get(prefix + "/ssd-results")
     assert result.status_code == 200
-    assert result.json()["version"] == "rr-boundary-project-v1"
-    assert [c["case"]["id"] for c in result.json()["cases"]] == ["UC-001", "UC-002"]
+    assert result.json()["version"] == "ssd-case-v1"
+    assert {c["id"] for c in result.json()["cases"]} == {"UC-001", "UC-002"}
+    editor = client.get(prefix + "/results/UC-002/editor?compact=true")
+    assert editor.status_code == 200
+    payload = editor.json()
+    bundle = payload["bundle"]
+    assert [s["id"] for s in bundle["steps"]] == ["RR-002-REQ", "RR-002-RES"]
+    assert bundle["steps"][1]["parent_id"] == "RR-002-REQ"
+    assert all(
+        row["step_id"] == "RR-002-REQ"
+        for channel in bundle["channels"].values()
+        for rows in channel.values()
+        for row in rows
+    )
+    assert len(bundle["channels"]["G"]["concerns"]) == 1
+    assert len(bundle["channels"]["G"]["pending"]) == 9
+    assert bundle["channels"]["G"]["scenarios"] == []
+    e = next(s for s in bundle["channels"]["E"]["scenarios"] if s["key"] == "rr.input_validation")
+    gt = next(s for s in bundle["channels"]["GT"]["scenarios"] if s["key"] == "rr.input_validation")
+    assert len(e["rr_causes"]) == 1
+    assert len(gt["rr_causes"]) == 5
+    assert not same_failure_text(e, gt)
+    decision = next(
+        d for d in bundle["decisions"] if d["left_id"] == gt["id"] and d["right_id"] == e["id"]
+    )
+    assert decision["status"] == "partial"
+    assert "共同原因 1 个" in decision["reason"]
+    assert any(
+        row["status"] == "partial" and row["cells"]["E"] and row["cells"]["GT"]
+        for row in payload["comparison"]["scenarios"]
+    )
+    for row in [e, gt, *bundle["channels"]["G"]["pending"]]:
+        for ref in row["source_refs"]:
+            doc = next(d for d in bundle["documents"] if d["id"] == ref["document_id"])
+            assert ref["quote"] in "\n".join(
+                doc["content"].splitlines()[ref["start_line"] - 1 : ref["end_line"]]
+            )
+    gt_case = gt["rr_records"][0]
+    assert gt_case["comparison"]["G"]["status"] == "原因命中，处理路径待定"
+    registry = client.get(prefix + "/registry").json()["registry"]
+    assert registry["definitions"]["rr.input_validation"]["enabled"] is True
+
+    concern = bundle["channels"]["G"]["concerns"][0]
+    concern["condition"] += "（人工核对）"
+    saved = client.post(
+        prefix + "/results/UC-002/revisions",
+        json={
+            "base_revision": payload["revision"],
+            "bundle": bundle,
+            "reason": "验证 RR 修订",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    reopened = client.get(prefix + "/results/UC-002/editor").json()
+    assert reopened["bundle"]["channels"]["G"]["concerns"][0]["condition"].endswith("（人工核对）")
+    assert len(reopened["bundle"]["channels"]["GT"]["scenarios"][0]["rr_records"]) >= 1
     other = app.state.workbench.create({"name": "另一个项目", "supplied_only_default": True})
     ordinary = client.get(f"/api/projects/{other['id']}/ssd-results")
-    assert ordinary.status_code == 200
     assert ordinary.json()["version"] == "ssd-case-v1"
     assert ordinary.json()["cases"] == []
     app.state.workbench.pool.shutdown(wait=False)

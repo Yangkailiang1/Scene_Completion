@@ -43,6 +43,8 @@ function concernPath(
   const definitions = bundle.registry?.definitions || {};
   const definition = definitions[key] || {};
   const { layer, group } = definition;
+  if (key.startsWith("rr."))
+    return `交互级关注点 › RR 系统级 › ${definition.label || key}`;
   if (key === "service.base.availability")
     return "交互级关注点 › 外部Service调用 › 服务可用性（项目合并计数）";
   if (definition.scope === "business_chain")
@@ -280,6 +282,12 @@ export function SsdAlignmentTable({
     return counts;
   }, [bundle.channels, layer]);
   function objectName(record: Observation) {
+    if (
+      record.key?.startsWith("rr.") &&
+      record.target === "data" &&
+      !record.field_id
+    )
+      return "请求输入（整体）";
     if (getObjectName) return getObjectName(record);
     if (record.input_group) return "本交互输入";
     const unit = bundle.operation_units?.find(
@@ -740,6 +748,44 @@ export function SsdAlignmentTable({
                                   定位与挂载
                                 </button>
                               )}
+                            {!!record.rr_records?.length && (
+                              <details className="ssd-member-details">
+                                <summary>
+                                  触发原因与测试断言（{record.rr_records.length}
+                                  ）
+                                </summary>
+                                {record.rr_records.map((cause) => (
+                                  <div key={cause.id}>
+                                    <strong>{cause.trigger}</strong>
+                                    <p>{cause.expected_result}</p>
+                                    {cause.comparison && (
+                                      <p>
+                                        E · {cause.comparison.E.status}
+                                        <br />G · {cause.comparison.G.status}
+                                      </p>
+                                    )}
+                                    <button
+                                      onClick={() =>
+                                        onSources({
+                                          ...record,
+                                          source_refs: cause.source_refs.map(
+                                            (ref) => ({
+                                              document_id: ref.source_id,
+                                              start_line: ref.line_start,
+                                              end_line: ref.line_end,
+                                              quote: ref.quote,
+                                              kind: "origin",
+                                            }),
+                                          ),
+                                        })
+                                      }
+                                    >
+                                      查看此原因的原始出处
+                                    </button>
+                                  </div>
+                                ))}
+                              </details>
+                            )}
                             <details>
                               <summary>
                                 记录详情{readonly ? "" : "与更多操作"}
@@ -928,7 +974,9 @@ export function SsdAlignmentTable({
                   <td>
                     <strong className={`ssd-status ssd-status-${row.status}`}>
                       {scopedDrafts.length > 0 && "已保存："}
-                      {ssdStatusNames[row.status] || row.status}
+                      {row.status === "partial" && row.key?.startsWith("rr.")
+                        ? "部分原因对应"
+                        : ssdStatusNames[row.status] || row.status}
                     </strong>
                     <p>
                       {scopedDrafts.length > 0 && "已保存依据："}

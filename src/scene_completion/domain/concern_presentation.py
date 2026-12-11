@@ -22,6 +22,8 @@ CRUD = {
 def paths(key, definitions, direction=None):
     d = definitions.get(key, {})
     layer, group = d.get("layer"), d.get("group")
+    if key.startswith("rr."):
+        return [["交互级关注点", "RR 系统级", d.get("label", key)]]
     if d.get("scope") == "business_chain":
         return [[SCOPES["business_chain"], "用例与业务实体依赖"]]
     if d.get("scope") == "architecture":

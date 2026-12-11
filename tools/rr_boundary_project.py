@@ -8,18 +8,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from scene_completion.application.project_service import Workbench
+from scene_completion.application.ssd_revision_service import publish as publish_case
 from scene_completion.infrastructure.storage import write_json
 from scene_completion.workflow.rr_boundary.pilot import run
+from scene_completion.workflow.rr_boundary.result_bundle import build, registry
 
 
 def publish(root, input_dir, case_ids, name):
     results = [run(input_dir, case_id) for case_id in case_ids]
 
     def initialize(project):
+        write_json(project / "run" / "registry_override.json", registry())
         write_json(
             project / "rr-boundary" / "results.json",
             {"version": "rr-boundary-project-v1", "cases": results},
         )
+        for result in results:
+            publish_case(project, build(input_dir, result))
         return {"case_count": len(results)}
 
     service = Workbench(root)
