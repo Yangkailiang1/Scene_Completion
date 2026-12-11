@@ -14,8 +14,8 @@ from scene_completion.workflow.rr_boundary.pilot import run
 from scene_completion.workflow.rr_boundary.result_bundle import build, registry
 
 
-def publish(root, input_dir, case_ids, name):
-    results = [run(input_dir, case_id) for case_id in case_ids]
+def publish(root, input_dir, case_ids, name, *, generation_only=False):
+    results = [run(input_dir, case_id, generation_only=generation_only) for case_id in case_ids]
 
     def initialize(project):
         write_json(project / "run" / "registry_override.json", registry())
@@ -43,10 +43,15 @@ def main():
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--case", action="append", required=True, dest="cases")
     parser.add_argument("--name", default="Mini-mall RR 系统场景验证")
+    parser.add_argument(
+        "--generation-only", action="store_true", help="Only generate G concerns and scenes"
+    )
     args = parser.parse_args()
     if args.data_dir.resolve().is_relative_to(args.input.resolve()):
         parser.error("--data-dir must be outside the source input directory")
-    result = publish(args.data_dir, args.input, args.cases, args.name)
+    result = publish(
+        args.data_dir, args.input, args.cases, args.name, generation_only=args.generation_only
+    )
     print(json.dumps({"project_id": result["id"], "name": result["name"]}, ensure_ascii=False))
 
 

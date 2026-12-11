@@ -79,8 +79,7 @@ def _generated(interactions, sections):
                 item for item in refs if item not in current["source_refs"]
             )
         else:
-            field = cause["field"]
-            trigger = f"{field} 不满足「{clause}」" if field else "数据库不可用"
+            trigger = rules.failure_condition(cause)
             found[key] = _record("G", anchor, cause, trigger, expected, refs)
     return list(found.values())
 
@@ -153,6 +152,8 @@ def _ground(interactions, fields, contract, tests):
 
 
 def _key(row):
+    if row.get("scenario_candidate") and row["interaction_id"]:
+        return row["interaction_id"], fingerprint(["candidate", row["cause"]])
     if row["interaction_id"] and row["path_verified"] and not row.get("pending_reason"):
         return row["interaction_id"], fingerprint(row["handling"])
     return None
@@ -245,24 +246,31 @@ def _compare(ground, existing, generated):
     return decisions
 
 
-def run(input_dir, case_id):
+def run(input_dir, case_id, *, generation_only=False):
     root = Path(input_dir)
     title, sections, routes, main = sources.requirements(root, case_id)
     interactions = sources.interactions(root, case_id, title, routes, main)
     fields = sorted({field for row in interactions for field in row["fields"]})
     generated = _generated(interactions, sections)
-    existing = _existing(interactions, sections, fields)
-    ground, excluded = _ground(
-        interactions, fields, existing + generated, sources.tests(root, title)
-    )
+    if generation_only:
+        for record in generated:
+            if not record["path_verified"]:
+                record["scenario_candidate"] = True
+        existing, ground, excluded = [], [], []
+    else:
+        existing = _existing(interactions, sections, fields)
+        ground, excluded = _ground(
+            interactions, fields, existing + generated, sources.tests(root, title)
+        )
     records = {"G": generated, "E": existing, "GT": ground}
     evidence = generated + existing + ground
     scenarios, pending = _scenarios(evidence)
-    comparison = _compare(ground, existing, generated)
+    comparison = [] if generation_only else _compare(ground, existing, generated)
     return {
         "version": "rr-boundary-pilot-v1",
         "case": {"id": case_id, "name": title},
         "model_calls": 0,
+        "analysis_mode": "generation_only" if generation_only else "comparison",
         "interactions": interactions,
         "records": records,
         "concerns": _concerns(evidence),

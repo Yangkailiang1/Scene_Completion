@@ -587,3 +587,17 @@
   margin-top: 0.6rem;
   padding-top: 0.45rem;
 }
+
+.ssd-results .alignment-table.ssd-generation-table {
+  min-width: 640px;
+  table-layout: fixed;
+}
+.ssd-results .ssd-generation-table th:first-child {
+  width: 22%;
+}
+.ssd-results .ssd-generation-table th:nth-child(2) {
+  width: 56%;
+}
+.ssd-results .ssd-generation-table th:last-child {
+  width: 22%;
+}

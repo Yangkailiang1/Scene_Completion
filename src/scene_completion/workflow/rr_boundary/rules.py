@@ -206,3 +206,32 @@ def explicit_ui_failure(outcome):
         re.search(r"^提示.{0,30}(?:失败|错误|不合法|已存在|重复)", text)
         for text in outcome["response_text"]
     )
+
+
+def failure_condition(c):
+    """Describe the negation of a declared positive check without adding policy."""
+    field, rule, value = c["field"] or "数据库", c["rule"], c["spec"]
+    if rule in {"minimum", "maximum"}:
+        operator = {
+            ("minimum", True): "<",
+            ("minimum", False): "<=",
+            ("maximum", True): ">",
+            ("maximum", False): ">=",
+        }[rule, value["inclusive"]]
+        return f"{field} {operator} {value['bound']}"
+    return {
+        "required": f"{field} 未提供",
+        "empty": f"{field} 为空",
+        "type": f"{field} 的类型不是 {value}",
+        "enum": f"{field} 不在允许集合 {value} 中",
+        "max_length": f"{field} 长度超过 {value}",
+        "min_length": f"{field} 长度小于 {value}",
+        "max_size": f"{field} 大小超出 {value}",
+        "format": f"{field} 不符合格式约束 {value}",
+        "legality": f"{field} 包含不允许的字符",
+        "unique": f"{field} 在约定范围内重复（{value or '范围待明确'}）",
+        "immutable": f"{field} 被修改为与原值不同",
+        "unavailable": "数据库不可用",
+        "update_failed": "数据库更新失败",
+        "write_failed": "数据库写入失败",
+    }.get(rule, f"{field} 不满足 {rule} 约束")

@@ -18,11 +18,12 @@ def main():
     )
     parser.add_argument("--case", required=True, help="Declared RR case ID, e.g. UC-002")
     parser.add_argument("--output", required=True, type=Path, help="New JSON result path")
+    parser.add_argument("--generation-only", action="store_true")
     args = parser.parse_args()
     if args.output.resolve().is_relative_to(args.input.resolve()):
         parser.error("--output must be outside the source input directory")
     try:
-        result = run(args.input, args.case)
+        result = run(args.input, args.case, generation_only=args.generation_only)
         write_json(args.output, result)
     except (ValueError, OSError, KeyError) as error:
         parser.exit(2, f"{error}\n")

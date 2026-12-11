@@ -463,6 +463,8 @@ export function SsdResultsView({
       });
     });
   }
+  const generatedOnly = draft?.analysis_mode === "generation_only";
+  const displayChannels: Channel[] = generatedOnly ? ["G"] : channels;
   const excludedIds = new Set<string>(snapshot?.scope_excluded_ids || []);
   const records = (channel: Channel) =>
     (draft?.channels[channel][layer] || []).filter(
@@ -1261,7 +1263,7 @@ export function SsdResultsView({
                 </span>
                 <small>
                   关注点{" "}
-                  {channels
+                  {displayChannels
                     .map(
                       (channel) =>
                         `${channel} ${draft.channels[channel].concerns.filter((record) => record.step_id === step.id).length}`,
@@ -1270,7 +1272,7 @@ export function SsdResultsView({
                 </small>
                 <small>
                   场景{" "}
-                  {channels
+                  {displayChannels
                     .map(
                       (channel) =>
                         `${channel} ${draft.channels[channel].scenarios.filter((record) => record.step_id === step.id).length}`,
@@ -1906,15 +1908,21 @@ export function SsdResultsView({
                 ))}
               </div>
               <p>
-                {layer === "concerns"
-                  ? "按关注点层级核对 E / G / GT"
-                  : layer === "scenarios"
-                    ? "在对应关注点下比较具体失败条件"
-                    : "修正挂载与异常判定后保存"}
+                {generatedOnly
+                  ? layer === "concerns"
+                    ? "本方法识别的关注点及其交互挂载"
+                    : layer === "scenarios"
+                      ? "本方法从正向规则生成的候选场景，后续处理缺项单独标注"
+                      : "正向生成中仍需补充定位或依据的记录"
+                  : layer === "concerns"
+                    ? "按关注点层级核对 E / G / GT"
+                    : layer === "scenarios"
+                      ? "在对应关注点下比较具体失败条件"
+                      : "修正挂载与异常判定后保存"}
               </p>
             </div>
             <div className="ssd-comparison-controls">
-              {!readonly && !gAligned && (
+              {!generatedOnly && !readonly && !gAligned && (
                 <button
                   onClick={() =>
                     change((b) => {
@@ -1928,24 +1936,30 @@ export function SsdResultsView({
               <button onClick={undoDraft} disabled={!canUndo || busy}>
                 撤销草稿修改
               </button>
-              <label className="alignment-filter">
-                <input
-                  type="checkbox"
-                  checked={differences}
-                  onChange={(event) => setDifferences(event.target.checked)}
-                />
-                只看不一致
-              </label>
+              {!generatedOnly && (
+                <>
+                  {" "}
+                  <label className="alignment-filter">
+                    <input
+                      type="checkbox"
+                      checked={differences}
+                      onChange={(event) => setDifferences(event.target.checked)}
+                    />
+                    只看不一致
+                  </label>
+                </>
+              )}
               {concernFocus && (
                 <button onClick={() => setConcernFocus(null)}>
                   清除关注点筛选：{concernFocusLabel}
                 </button>
               )}
-              {!readonly && (
+              {!generatedOnly && !readonly && (
                 <button onClick={() => setMatchEdit(true)}>添加匹配判定</button>
               )}
             </div>
             <SsdAlignmentTable
+              generatedOnly={generatedOnly}
               savedBundle={snapshot?.bundle}
               onGoToStep={firstCall ? selectStep : undefined}
               rows={rows}

@@ -80,3 +80,31 @@ def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverag
     assert ordinary.json()["version"] == "ssd-case-v1"
     assert ordinary.json()["cases"] == []
     app.state.workbench.pool.shutdown(wait=False)
+
+
+def test_generation_only_emits_candidates_without_reading_inverse_tests(tmp_path):
+    import shutil
+
+    root = tmp_path / "input"
+    shutil.copytree(REPO / "datasets/mini-mall/输入文件", root)
+    (root / "recovered_usecases.json").unlink()
+    publish = runpy.run_path(str(REPO / "tools/rr_boundary_project.py"))["publish"]
+    project = publish(tmp_path / "workbench", root, ["UC-002"], "仅正向生成", generation_only=True)
+    app = create_app(tmp_path / "workbench")
+    client = TestClient(app)
+    bundle = client.get(f"/api/projects/{project['id']}/results/UC-002/editor").json()["bundle"]
+    assert bundle["analysis_mode"] == "generation_only"
+    assert bundle["channels"]["E"] == {"concerns": [], "scenarios": [], "pending": []}
+    assert bundle["channels"]["GT"] == {"concerns": [], "scenarios": [], "pending": []}
+    assert bundle["decisions"] == []
+    assert bundle["rr_comparison"] == []
+    assert len(bundle["channels"]["G"]["concerns"]) == 1
+    scenes = bundle["channels"]["G"]["scenarios"]
+    assert len(scenes) == 9
+    assert bundle["channels"]["G"]["pending"] == []
+    assert all(s["step_id"] == "RR-002-REQ" for s in scenes)
+    assert {"query.pageSize < 1", "query.pageSize > 100"} <= {s["condition"] for s in scenes}
+    assert all(s["handling_status"] == "unspecified" and s["expected"] == "" for s in scenes)
+    assert all(s["concern_ids"] == [bundle["channels"]["G"]["concerns"][0]["id"]] for s in scenes)
+    assert [doc["id"] for doc in bundle["documents"]] == ["系统需求_spec.md"]
+    app.state.workbench.pool.shutdown(wait=False)

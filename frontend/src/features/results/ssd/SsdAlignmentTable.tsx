@@ -31,7 +31,6 @@ export const ssdStatusNames: Record<string, string> = {
   full: "覆盖",
   none: "不覆盖",
 };
-const channels: Channel[] = ["E", "G", "GT"];
 const base = ["交互级关注点", "Service关注点", "单个Service内部"];
 
 // Display taxonomy follows domain/concern_presentation; it never changes bindings or scores.
@@ -146,6 +145,7 @@ export function SsdAlignmentTable({
   getTargetLabel,
   objectHeading,
   emptyLabel = "当前步骤",
+  generatedOnly = false,
 }: {
   rows: any[];
   bundle: {
@@ -189,7 +189,9 @@ export function SsdAlignmentTable({
   getTargetLabel?: (record: Observation) => string;
   objectHeading?: string;
   emptyLabel?: string;
+  generatedOnly?: boolean;
 }) {
+  const channels: Channel[] = generatedOnly ? ["G"] : ["E", "G", "GT"];
   const changedMatches = useMemo(
     () => draftChanges(savedBundle, bundle).matches,
     [savedBundle, bundle],
@@ -329,7 +331,7 @@ export function SsdAlignmentTable({
   return (
     <div className="alignment-scroll ssd-alignment-scroll">
       <table
-        className={`alignment-table ${layer === "concerns" ? "concern-alignment-table" : ""}`}
+        className={`alignment-table ${layer === "concerns" ? "concern-alignment-table" : ""} ${generatedOnly ? "ssd-generation-table" : ""}`}
       >
         <thead>
           <tr>
@@ -367,7 +369,7 @@ export function SsdAlignmentTable({
                 )}
               </th>
             ))}
-            <th>对应状态与依据</th>
+            <th>{generatedOnly ? "生成说明" : "对应状态与依据"}</th>
           </tr>
         </thead>
         <tbody>
@@ -417,7 +419,7 @@ export function SsdAlignmentTable({
               <Fragment key={row.id}>
                 {(index === 0 || group(shown[index - 1]) !== group(row)) && (
                   <tr className="concern-group-heading">
-                    <td colSpan={5}>{group(row)}</td>
+                    <td colSpan={channels.length + 2}>{group(row)}</td>
                   </tr>
                 )}
                 <tr className={`alignment-${row.status}`}>
@@ -473,7 +475,8 @@ export function SsdAlignmentTable({
                             className="concern-cell ssd-record"
                             key={record.id}
                           >
-                            {channel === "G" &&
+                            {!generatedOnly &&
+                              channel === "G" &&
                               row.coverage_by_record?.[record.id] && (
                                 <small className="ssd-coverage">
                                   {scopedDrafts.some(
@@ -490,7 +493,8 @@ export function SsdAlignmentTable({
                                       : "匹配未完成"}
                                 </small>
                               )}
-                            {channel === "G" &&
+                            {!generatedOnly &&
+                              channel === "G" &&
                               layer === "scenarios" &&
                               row.coverage_by_record?.[record.id]?.links
                                 ?.length > 0 && (
@@ -540,7 +544,8 @@ export function SsdAlignmentTable({
                                   )}
                                 </details>
                               )}
-                            {channel === "G" &&
+                            {!generatedOnly &&
+                              channel === "G" &&
                               layer === "scenarios" &&
                               row.coverage_by_record?.[record.id]?.label && (
                                 <small className="ssd-review-eligibility">
@@ -751,8 +756,10 @@ export function SsdAlignmentTable({
                             {!!record.rr_records?.length && (
                               <details className="ssd-member-details">
                                 <summary>
-                                  触发原因与测试断言（{record.rr_records.length}
-                                  ）
+                                  {generatedOnly
+                                    ? "触发原因与规则依据"
+                                    : "触发原因与测试断言"}
+                                  （{record.rr_records.length}）
                                 </summary>
                                 {record.rr_records.map((cause) => (
                                   <div key={cause.id}>
@@ -974,13 +981,31 @@ export function SsdAlignmentTable({
                   <td>
                     <strong className={`ssd-status ssd-status-${row.status}`}>
                       {scopedDrafts.length > 0 && "已保存："}
-                      {row.status === "partial" && row.key?.startsWith("rr.")
-                        ? "部分原因对应"
-                        : ssdStatusNames[row.status] || row.status}
+                      {generatedOnly
+                        ? layer === "concerns"
+                          ? "已挂载"
+                          : row.cells.G.some(
+                                (record: Observation) =>
+                                  record.handling_status === "unspecified",
+                              )
+                            ? "候选场景 · 处理待补充"
+                            : "已生成"
+                        : row.status === "partial" && row.key?.startsWith("rr.")
+                          ? "部分原因对应"
+                          : ssdStatusNames[row.status] || row.status}
                     </strong>
                     <p>
                       {scopedDrafts.length > 0 && "已保存依据："}
-                      {row.reason}
+                      {generatedOnly
+                        ? layer === "concerns"
+                          ? "基于 RR 正向规则识别"
+                          : row.cells.G.some(
+                                (record: Observation) =>
+                                  record.handling_status === "unspecified",
+                              )
+                            ? "失败条件已生成；原文未明确后续处理流程。"
+                            : "处理路径已有正向契约依据"
+                        : row.reason}
                     </p>
                     {scopedDrafts.map((d) => (
                       <p
@@ -1022,7 +1047,10 @@ export function SsdAlignmentTable({
                     {!readonly && onDeleteRow && !row.generated_id && (
                       <button onClick={() => onDeleteRow(row)}>删除整行</button>
                     )}
-                    {!readonly && row.generated_id && onMatchEvidence
+                    {!generatedOnly &&
+                    !readonly &&
+                    row.generated_id &&
+                    onMatchEvidence
                       ? (["E", "GT"] as const).map((channel) => (
                           <button
                             className="ssd-match-link"
@@ -1032,7 +1060,8 @@ export function SsdAlignmentTable({
                             匹配 {channel} 记录
                           </button>
                         ))
-                      : !readonly &&
+                      : !generatedOnly &&
+                        !readonly &&
                         layer !== "pending" && (
                           <button
                             className="ssd-match-link"
@@ -1050,7 +1079,7 @@ export function SsdAlignmentTable({
         {!readonly && (
           <tfoot>
             <tr>
-              <td colSpan={5}>
+              <td colSpan={channels.length + 2}>
                 <button onClick={() => onNew("G")}>
                   ＋ 在末尾新增行（选择框架关注点）
                 </button>

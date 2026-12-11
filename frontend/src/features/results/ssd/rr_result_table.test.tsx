@@ -96,3 +96,55 @@ test("standard three-party table exposes each RR trigger with its own original s
     },
   ]);
 });
+
+test("G-only view hides comparison columns and keeps generated candidates visible", () => {
+  const record: Observation = {
+    id: "G-page",
+    step_id: "REQ",
+    target: "data",
+    key: "rr.input_validation",
+    label: "输入校验",
+    condition: "query.page < 1",
+    status: "active",
+    expected: "",
+    source_refs: [],
+    concern_ids: ["G-input"],
+    handling_status: "unspecified",
+  };
+  render(
+    <SsdAlignmentTable
+      rows={[
+        {
+          id: "page",
+          key: record.key,
+          target: "data",
+          status: "single",
+          cells: { E: [], G: [record], GT: [] },
+        },
+      ]}
+      bundle={{
+        registry: {
+          definitions: { "rr.input_validation": { label: "输入校验" } },
+        },
+      }}
+      layer="scenarios"
+      readonly
+      generatedOnly
+      selected={{ E: [], G: [], GT: [] }}
+      onSelect={vi.fn()}
+      onNew={vi.fn()}
+      onMerge={vi.fn()}
+      onEdit={vi.fn()}
+      onSplit={vi.fn()}
+      onRemove={vi.fn()}
+      onSources={vi.fn()}
+      onMatch={vi.fn()}
+      onScenarios={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText("需求文档已有")).toBeNull();
+  expect(screen.queryByText("独立测试")).toBeNull();
+  expect(screen.getAllByText("query.page < 1").length).toBeGreaterThan(0);
+  expect(screen.getByText("候选场景 · 处理待补充")).toBeTruthy();
+  expect(screen.queryByText(/GT不覆盖/)).toBeNull();
+});

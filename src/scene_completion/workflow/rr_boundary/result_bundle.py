@@ -231,7 +231,12 @@ def build(root, result):
                 if (channel, anchor, category) in concern_ids
                 else [],
             }
-            if not record["path_verified"] or not anchor or record.get("pending_reason"):
+            if (
+                not anchor
+                or record.get("pending_reason")
+                or not record["path_verified"]
+                and not record.get("scenario_candidate")
+            ):
                 channels[channel]["pending"].append(
                     {
                         **base,
@@ -246,7 +251,15 @@ def build(root, result):
                     }
                 )
                 continue
-            key = (anchor, category, fingerprint(record["handling"]))
+            key = (
+                anchor,
+                category,
+                fingerprint(
+                    record["handling"]
+                    if record["path_verified"]
+                    else ["candidate", record["cause"]]
+                ),
+            )
             by_path.setdefault(key, []).append(record)
         for (anchor, category, path_hash), members in by_path.items():
             causes = _unique([row["cause"] for row in members])
@@ -261,23 +274,27 @@ def build(root, result):
                 else [],
             }
             outcome = members[0]["handling"]
-            expected = "；".join(
-                [
-                    *(
-                        [
-                            f"返回 HTTP {outcome['response_status']}"
-                            + (
-                                f"，error.code={outcome['error_code']}"
-                                if outcome["error_code"]
-                                else ""
-                            )
-                        ]
-                        if outcome["response_status"]
-                        else []
-                    ),
-                    *outcome["response_text"],
-                    *outcome["actions"],
-                ]
+            expected = (
+                ""
+                if outcome is None
+                else "；".join(
+                    [
+                        *(
+                            [
+                                f"返回 HTTP {outcome['response_status']}"
+                                + (
+                                    f"，error.code={outcome['error_code']}"
+                                    if outcome["error_code"]
+                                    else ""
+                                )
+                            ]
+                            if outcome["response_status"]
+                            else []
+                        ),
+                        *outcome["response_text"],
+                        *outcome["actions"],
+                    ]
+                )
             )
             channels[channel]["scenarios"].append(
                 {
@@ -285,7 +302,9 @@ def build(root, result):
                     "id": _id(
                         channel + "-rr-scene", [result["case"]["id"], anchor, category, path_hash]
                     ),
-                    "condition": {
+                    "condition": members[0]["trigger"]
+                    if outcome is None
+                    else {
                         rules.INPUT: "输入校验失败",
                         rules.FIELD: "字段约束校验失败",
                         rules.DATABASE: "数据库异常",
@@ -302,6 +321,8 @@ def build(root, result):
                     ),
                     "rr_causes": causes,
                     "rr_handling": outcome,
+                    "handling_status": "unspecified" if outcome is None else "documented",
+                    "generation_origin": "deterministic_constraint" if channel == "G" else None,
                     "rr_records": [
                         {
                             **deepcopy(member),
@@ -343,6 +364,7 @@ def build(root, result):
         "version": "ssd-case-v1",
         "case": deepcopy(result["case"]),
         "analysis_profile": "rr-boundary-v1",
+        "analysis_mode": result.get("analysis_mode", "comparison"),
         "model_calls": 0,
         "steps": _steps(root, result),
         "channels": channels,
@@ -356,7 +378,11 @@ def build(root, result):
                 "role": role,
                 "content": (root / filename).read_text(encoding="utf-8-sig"),
             }
-            for filename, role in (("系统需求_spec.md", "RR"), ("recovered_usecases.json", "test"))
+            for filename, role in (
+                [("系统需求_spec.md", "RR")]
+                if result.get("analysis_mode") == "generation_only"
+                else [("系统需求_spec.md", "RR"), ("recovered_usecases.json", "test")]
+            )
         ],
         "rr_comparison": deepcopy(result["comparison"]),
         "rr_excluded_tests": deepcopy(result["excluded_tests"]),
