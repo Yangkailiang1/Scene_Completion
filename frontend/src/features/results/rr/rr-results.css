@@ -1,0 +1,138 @@
+.rr-results {
+  overflow: auto;
+  padding: 18px;
+  min-height: 0;
+}
+.rr-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.rr-heading h2 {
+  margin: 0;
+}
+.rr-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.rr-layout aside {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 8px;
+}
+.rr-layout button {
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  padding: 10px;
+}
+.rr-layout button small {
+  display: block;
+  margin-top: 5px;
+}
+.rr-layout .active {
+  background: #e8f0fb;
+  border-color: #9eb8df;
+  color: #204d89;
+}
+.rr-case {
+  min-width: 0;
+}
+.rr-case > h3 {
+  margin-top: 0;
+}
+.rr-case nav {
+  display: grid;
+  gap: 6px;
+}
+.rr-original {
+  margin: 10px 0 20px;
+}
+.rr-concerns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.rr-concern {
+  border: 1px solid #d9e2ed;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 18px;
+  background: #fff;
+}
+.rr-concern > h3 {
+  margin: 0;
+}
+.rr-flow {
+  color: #51637b;
+  font-size: 13px;
+}
+.rr-results summary {
+  cursor: pointer;
+  padding: 9px 0;
+  line-height: 1.5;
+}
+.rr-results summary small {
+  margin-left: 8px;
+  color: #52647b;
+}
+.rr-results p {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rr-results pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 6px 0;
+}
+.rr-results small {
+  color: #52647b;
+}
+.rr-evidence {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+.rr-evidence > div {
+  background: #f3f6fb;
+  border-radius: 6px;
+  padding: 12px;
+}
+.rr-evidence p {
+  margin: 6px 0;
+}
+.rr-quote {
+  margin-top: 10px;
+}
+.rr-scene {
+  border-top: 1px solid #d9e2ed;
+  margin-top: 16px;
+  padding-top: 6px;
+}
+.rr-scene h4 {
+  margin: 12px 0 6px;
+}
+.rr-scene details,
+.rr-pending > details {
+  border-top: 1px solid #e6ebf2;
+}
+.rr-pending {
+  margin-top: 14px;
+}
+@media (max-width: 800px) {
+  .rr-layout {
+    grid-template-columns: 1fr;
+  }
+  .rr-layout aside {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}

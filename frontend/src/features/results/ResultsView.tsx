@@ -1,6 +1,7 @@
 import { setResultEpoch } from "./shared/resultRequests";
 import { useCallback, useEffect, useState } from "react";
 import { getSsdResultIndex } from "./ssd/api";
+import { RrResultsView } from "./rr/RrResultsView";
 import { SsdResultsView } from "./ssd/SsdResultsView";
 import { SavedResultsView } from "./saved/SavedResultsView";
 import type { SsdReviewSelection } from "../review/SsdReviewHandoff";
@@ -76,7 +77,9 @@ export function ResultsView(props: {
     getSsdResultIndex(props.project)
       .then((value) => {
         if (!live) return;
-        const current = value?.version === "ssd-case-v1" && value.cases?.length;
+        const current =
+          ["ssd-case-v1", "rr-boundary-project-v1"].includes(value?.version) &&
+          value.cases?.length;
         setModern(current ? { project: props.project, index: value } : null);
         if (current) {
           foundCurrent = true;
@@ -121,6 +124,16 @@ export function ResultsView(props: {
         {loadError}
         <button onClick={() => setRevision((v) => v + 1)}>重试</button>
       </p>
+    );
+  if (
+    modern?.project === props.project &&
+    modern.index.version === "rr-boundary-project-v1"
+  )
+    return (
+      <RrResultsView
+        index={modern.index}
+        requestedCaseId={props.requestedCaseId}
+      />
     );
   const hasSsd = modern?.project === props.project;
   const projectData =

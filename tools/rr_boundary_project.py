@@ -1,0 +1,49 @@
+"""Publish RR pilot results for selected cases into a local workbench project."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from scene_completion.application.project_service import Workbench
+from scene_completion.infrastructure.storage import write_json
+from scene_completion.workflow.rr_boundary.pilot import run
+
+
+def publish(root, input_dir, case_ids, name):
+    results = [run(input_dir, case_id) for case_id in case_ids]
+
+    def initialize(project):
+        write_json(
+            project / "rr-boundary" / "results.json",
+            {"version": "rr-boundary-project-v1", "cases": results},
+        )
+        return {"case_count": len(results)}
+
+    service = Workbench(root)
+    try:
+        return service.create(
+            {"name": name, "supplied_only_default": True, "case_ids": case_ids},
+            initialize=initialize,
+        )
+    finally:
+        service.pool.shutdown(wait=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", required=True, type=Path)
+    parser.add_argument("--data-dir", required=True, type=Path)
+    parser.add_argument("--case", action="append", required=True, dest="cases")
+    parser.add_argument("--name", default="Mini-mall RR 系统场景验证")
+    args = parser.parse_args()
+    if args.data_dir.resolve().is_relative_to(args.input.resolve()):
+        parser.error("--data-dir must be outside the source input directory")
+    result = publish(args.data_dir, args.input, args.cases, args.name)
+    print(json.dumps({"project_id": result["id"], "name": result["name"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
