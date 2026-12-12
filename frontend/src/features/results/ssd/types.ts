@@ -83,6 +83,8 @@ export type Observation = {
   rr_records?: {
     id: string;
     trigger: string;
+    concern_label?: string;
+    concern_ids?: string[];
     expected_result: string | null;
     source_refs: {
       source_id: string;

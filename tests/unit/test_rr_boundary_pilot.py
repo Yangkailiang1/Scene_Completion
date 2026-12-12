@@ -11,8 +11,11 @@ def test_original_mini_query_preserves_what_each_source_actually_covers():
     result = run(MINI, "UC-002")
     assert [row["id"] for row in result["interactions"]] == ["RR-002-REQ"]
     assert {row["category"] for row in result["concerns"]} == {
-        rules.INPUT_DATA,
-        rules.DATABASE_CONCERN,
+        "数据类型",
+        "数据范围",
+        "数据长度",
+        "数据合法性",
+        "数据库服务可用性",
     }
     assert {row["interaction_id"] for row in result["concerns"] + result["scenarios"]} == {
         "RR-002-REQ"
@@ -130,7 +133,7 @@ def test_explicit_ui_failure_is_eligible_without_http_status(tmp_path):
     assert any(row["record_id"] == "TEST-UC-002-PAGE_LOW" for row in result["pending"])
 
 
-def test_input_validation_and_field_rules_share_one_concern_and_keep_all_causes():
+def test_detailed_concerns_merge_into_input_scene_and_keep_each_cause_link():
     from scene_completion.workflow.rr_boundary.pilot import _generation_handling, _record
     from scene_completion.workflow.rr_boundary.result_bundle import build
 
@@ -138,14 +141,28 @@ def test_input_validation_and_field_rules_share_one_concern_and_keep_all_causes(
     bundle = build(MINI, result)
     scenes = bundle["channels"]["G"]["scenarios"]
     assert len(scenes) == 1
-    assert len(result["concerns"]) == len(bundle["channels"]["G"]["concerns"]) == 1
-    assert scenes[0]["rr_concern_labels"] == [rules.INPUT_DATA]
+    assert len(result["concerns"]) == len(bundle["channels"]["G"]["concerns"]) == 6
+    assert set(scenes[0]["rr_concern_labels"]) == {
+        "数据完整性",
+        "数据类型",
+        "数据长度",
+        "数据合法性",
+        "数据范围",
+        "字段约束",
+    }
+    assert scenes[0]["rr_scenario_family"] == rules.INPUT_DATA
+    assert {row["concern_label"] for row in scenes[0]["rr_records"]} == set(
+        scenes[0]["rr_concern_labels"]
+    )
+    for row in scenes[0]["rr_records"]:
+        assert len(row["concern_ids"]) == 1
+        assert row["concern_ids"][0] in scenes[0]["concern_ids"]
     assert {row["cause"]["category"] for row in scenes[0]["rr_records"]} == {
         rules.INPUT,
         rules.FIELD,
     }
     assert {row["concern_id"] for row in result["scenarios"][0]["causes"]} == {
-        result["concerns"][0]["id"]
+        row["id"] for row in result["concerns"]
     }
     assert set(scenes[0]["concern_ids"]) == {
         row["id"] for row in bundle["channels"]["G"]["concerns"]
@@ -189,7 +206,55 @@ def test_different_documented_treatments_override_defaults_and_remain_distinct(t
     result = run(root, "UC-001", generation_only=True)
     scenes = build(root, result)["channels"]["G"]["scenarios"]
     assert len(scenes) == 2
-    assert len({cid for row in scenes for cid in row["concern_ids"]}) == 1
+    assert len({cid for row in scenes for cid in row["concern_ids"]}) == 6
     assert {row["handling_status"] for row in scenes} == {"documented"}
     assert all(row["rr_handling"]["response_status"] == 400 for row in scenes)
     assert {row["rr_handling"]["actions"][-1] for row in scenes} == {"返回输入步骤", "停止当前用例"}
+
+
+def test_failure_families_stay_distinct_even_with_identical_handling():
+    from scene_completion.workflow.rr_boundary.pilot import _record
+
+    expected = "提示操作失败；停止本次业务操作"
+    rows = [
+        _record("G", "REQ", rules.cause(category, rule), rule, expected, [])
+        for category, rule in ((rules.INPUT, "required"), (rules.DATABASE, "unavailable"))
+    ]
+    scenarios, pending = _scenarios(rows)
+    assert not pending
+    assert len(scenarios) == 2
+    assert {row["family"] for row in scenarios} == {rules.INPUT_DATA, rules.DATABASE_FAILURE}
+
+
+def test_detailed_concern_mapping_covers_each_input_dimension_and_database():
+    assert {
+        rules.concern_category(rules.cause(rules.INPUT, rule)) for rule in rules.RULE_CONCERNS
+    } == {"数据完整性", "数据类型", "数据格式", "数据长度", "数据大小", "数据范围", "数据合法性"}
+    assert rules.concern_category(rules.cause(rules.FIELD, "unique")) == "字段约束"
+    assert rules.concern_category(rules.cause(rules.DATABASE, "unavailable")) == "数据库服务可用性"
+
+
+def test_positive_database_rule_generates_second_family_without_assumed_rollback(tmp_path):
+    from scene_completion.workflow.rr_boundary.result_bundle import build
+
+    root = tmp_path / "input"
+    shutil.copytree(MINI, root)
+    rr = root / "系统需求_spec.md"
+    rr.write_text(
+        rr.read_text().replace(
+            "## UC-002 查询商品列表",
+            "### 业务规则\n- 数据库必须可用\n\n## UC-002 查询商品列表",
+        )
+    )
+    result = run(root, "UC-001", generation_only=True)
+    generated = build(root, result)["channels"]["G"]
+    assert len(generated["concerns"]) == 7
+    assert len(generated["scenarios"]) == 2
+    scene = next(
+        s for s in generated["scenarios"] if s["rr_scenario_family"] == rules.DATABASE_FAILURE
+    )
+    assert scene["rr_concern_labels"] == ["数据库服务可用性"]
+    assert scene["rr_causes"] == [rules.cause(rules.DATABASE, "unavailable")]
+    assert scene["expected"] == "提示数据库访问异常；停止本次业务操作"
+    assert scene["rr_handling"]["response_status"] is None
+    assert not any("回滚" in action for action in scene["rr_handling"]["actions"])

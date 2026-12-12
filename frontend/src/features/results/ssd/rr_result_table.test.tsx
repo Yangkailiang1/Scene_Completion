@@ -11,7 +11,7 @@ test("standard three-party table exposes each RR trigger with its own original s
     step_id: "RR-REQ",
     target: "data",
     key: "rr.input_data",
-    label: "输入数据关注点",
+    label: "输入数据异常",
     condition: "输入校验失败",
     analysis: "页码错误、分页大小错误",
     expected: "返回400；不执行查询",
@@ -64,7 +64,7 @@ test("standard three-party table exposes each RR trigger with its own original s
       ]}
       bundle={{
         registry: {
-          definitions: { "rr.input_data": { label: "输入数据关注点" } },
+          definitions: { "rr.input_data": { label: "输入数据异常" } },
         },
       }}
       layer="scenarios"
@@ -82,7 +82,7 @@ test("standard three-party table exposes each RR trigger with its own original s
     />,
   );
   expect(
-    screen.getByText("交互级关注点 › RR 系统级 › 输入数据关注点"),
+    screen.getByText("交互级关注点 › RR 系统级 › 输入数据异常"),
   ).toBeTruthy();
   fireEvent.click(screen.getByText("触发原因与测试断言（2）"));
   expect(screen.getByText("page=0")).toBeTruthy();
@@ -105,7 +105,7 @@ test("G-only view hides comparison columns and keeps generated candidates visibl
     step_id: "REQ",
     target: "data",
     key: "rr.input_data",
-    label: "输入数据关注点",
+    label: "输入数据异常",
     condition: "query.page < 1",
     status: "active",
     expected: "",
@@ -126,7 +126,7 @@ test("G-only view hides comparison columns and keeps generated candidates visibl
       ]}
       bundle={{
         registry: {
-          definitions: { "rr.input_data": { label: "输入数据关注点" } },
+          definitions: { "rr.input_data": { label: "输入数据异常" } },
         },
       }}
       layer="scenarios"
@@ -157,17 +157,18 @@ test("G merged scene shows shared treatment and retains each cause", () => {
     step_id: "REQ",
     target: "data",
     key: "rr.input_data",
-    label: "输入数据关注点",
+    label: "输入数据异常",
     condition: "校验失败",
     status: "active",
     source_refs: [],
     expected: "提示校验失败；不执行本次业务操作；返回输入步骤",
-    concern_ids: ["G-input"],
+    concern_ids: ["G-range", "G-field"],
     handling_status: "method_policy",
-    rr_concern_labels: ["输入数据关注点"],
+    rr_concern_labels: ["数据范围", "字段约束"],
     rr_records: ["page < 1", "名称重复"].map((trigger, index) => ({
       id: String(index),
       trigger,
+      concern_label: index === 0 ? "数据范围" : "字段约束",
       expected_result: "返回输入步骤",
       source_refs: [],
     })),
@@ -185,7 +186,7 @@ test("G merged scene shows shared treatment and retains each cause", () => {
       ]}
       bundle={{
         registry: {
-          definitions: { "rr.input_data": { label: "输入数据关注点" } },
+          definitions: { "rr.input_data": { label: "输入数据异常" } },
         },
       }}
       layer="scenarios"
@@ -207,8 +208,10 @@ test("G merged scene shows shared treatment and retains each cause", () => {
   expect(
     screen.getByText("处理依据 · RR 异常处理策略（方法生成建议）"),
   ).toBeTruthy();
-  expect(screen.queryByText(/关联关注点 · 输入校验、字段约束/)).toBeNull();
+  expect(screen.getByText("关联关注点 · 数据范围、字段约束")).toBeTruthy();
   fireEvent.click(screen.getByText("触发原因与规则依据（2）"));
   expect(screen.getByText("page < 1")).toBeTruthy();
   expect(screen.getByText("名称重复")).toBeTruthy();
+  expect(screen.getByText("关注点 · 字段约束")).toBeTruthy();
+  expect(screen.getByText("关注点 · 数据范围")).toBeTruthy();
 });

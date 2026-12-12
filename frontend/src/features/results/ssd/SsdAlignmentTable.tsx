@@ -775,6 +775,9 @@ export function SsdAlignmentTable({
                                 {record.rr_records.map((cause) => (
                                   <div key={cause.id}>
                                     <strong>{cause.trigger}</strong>
+                                    {cause.concern_label && (
+                                      <p>关注点 · {cause.concern_label}</p>
+                                    )}
                                     {!generatedOnly && (
                                       <p>{cause.expected_result}</p>
                                     )}

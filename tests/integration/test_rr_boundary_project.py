@@ -33,7 +33,7 @@ def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverag
         for rows in channel.values()
         for row in rows
     )
-    assert len(bundle["channels"]["G"]["concerns"]) == 1
+    assert len(bundle["channels"]["G"]["concerns"]) == 4
     assert len(bundle["channels"]["G"]["pending"]) == 9
     assert bundle["channels"]["G"]["scenarios"] == []
     e = next(s for s in bundle["channels"]["E"]["scenarios"] if s["key"] == "rr.input_data")
@@ -61,7 +61,19 @@ def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverag
     registry = client.get(prefix + "/registry").json()["registry"]
     assert {
         key: row["label"] for key, row in registry["definitions"].items() if row["enabled"]
-    } == {"rr.input_data": "输入数据关注点", "rr.database_failure": "数据库异常关注点"}
+    } == {
+        "rr.input.completeness": "数据完整性",
+        "rr.input.type": "数据类型",
+        "rr.input.format": "数据格式",
+        "rr.input.length": "数据长度",
+        "rr.input.size": "数据大小",
+        "rr.input.range": "数据范围",
+        "rr.input.legality": "数据合法性",
+        "rr.field_constraint": "字段约束",
+        "rr.database_availability": "数据库服务可用性",
+    }
+    assert registry["definitions"]["rr.input_data"]["scenario_family_only"]
+    assert not registry["definitions"]["rr.input_data"]["enabled"]
 
     concern = bundle["channels"]["G"]["concerns"][0]
     concern["condition"] += "（人工核对）"
@@ -100,13 +112,13 @@ def test_generation_only_merges_causes_without_reading_inverse_tests(tmp_path):
     assert bundle["channels"]["GT"] == {"concerns": [], "scenarios": [], "pending": []}
     assert bundle["decisions"] == []
     assert bundle["rr_comparison"] == []
-    assert len(bundle["channels"]["G"]["concerns"]) == 1
+    assert len(bundle["channels"]["G"]["concerns"]) == 4
     scenes = bundle["channels"]["G"]["scenarios"]
     assert len(scenes) == 1
     assert bundle["channels"]["G"]["pending"] == []
     assert all(s["step_id"] == "RR-002-REQ" for s in scenes)
     scene = scenes[0]
-    assert scene["condition"] == "输入数据校验失败"
+    assert scene["condition"] == "输入数据异常导致本次业务操作失败"
     assert len(scene["rr_causes"]) == len(scene["rr_records"]) == 9
     assert {"query.pageSize < 1", "query.pageSize > 100"} <= {
         row["trigger"] for row in scene["rr_records"]
@@ -115,6 +127,6 @@ def test_generation_only_merges_causes_without_reading_inverse_tests(tmp_path):
     assert scene["expected"] == "提示校验失败及具体原因；不执行本次业务操作；返回输入步骤"
     assert scene["rr_handling"]["response_status"] is None
     assert scene["rr_handling_bases"][0]["id"] == "rr-validation-reject-return-v1"
-    assert all(s["concern_ids"] == [bundle["channels"]["G"]["concerns"][0]["id"]] for s in scenes)
+    assert set(scene["concern_ids"]) == {c["id"] for c in bundle["channels"]["G"]["concerns"]}
     assert [doc["id"] for doc in bundle["documents"]] == ["系统需求_spec.md"]
     app.state.workbench.pool.shutdown(wait=False)

@@ -11,10 +11,7 @@ from scene_completion.infrastructure.storage import fingerprint
 from scene_completion.workflow.rr_boundary import rules, sources
 from scene_completion.workflow.rr_boundary.pilot import scenario_key
 
-KEYS = {
-    rules.INPUT_DATA: "rr.input_data",
-    rules.DATABASE_CONCERN: "rr.database_failure",
-}
+KEYS = rules.CONCERN_KEYS
 RULES = {
     "required": "必填",
     "empty": "非空",
@@ -43,12 +40,13 @@ def registry():
     value = default_registry()
     for definition in value["definitions"].values():
         definition["enabled"] = False
-    for label, key in KEYS.items():
+    for label, key in {**KEYS, **rules.SCENARIO_KEYS}.items():
         value["definitions"][key] = {
             **deepcopy(value["definitions"]["service.base.request_data"]),
             "key": key,
             "label": label,
-            "enabled": True,
+            "enabled": label in KEYS,
+            "scenario_family_only": label in rules.SCENARIO_KEYS,
             "parents": [],
             "scope": "interaction",
             "layer": "base",
@@ -198,7 +196,7 @@ def build(root, result):
             if record.get("pending_reason"):
                 continue
             category, anchor = (
-                rules.concern_category(record["cause"]["category"]),
+                rules.concern_category(record["cause"]),
                 record["interaction_id"],
             )
             grouped.setdefault((anchor, category), []).append(record)
@@ -209,7 +207,7 @@ def build(root, result):
                 {
                     "id": ident,
                     "step_id": anchor,
-                    "target": "receiver" if category == rules.DATABASE_CONCERN else "data",
+                    "target": "receiver" if category == "数据库服务可用性" else "data",
                     "key": KEYS[category],
                     "label": category,
                     "field_id": None,
@@ -224,12 +222,12 @@ def build(root, result):
         by_path = {}
         for record in records:
             category, anchor = (
-                rules.concern_category(record["cause"]["category"]),
+                rules.concern_category(record["cause"]),
                 record["interaction_id"],
             )
             base = {
                 "step_id": anchor,
-                "target": "receiver" if category == rules.DATABASE_CONCERN else "data",
+                "target": "receiver" if category == "数据库服务可用性" else "data",
                 "key": KEYS[category],
                 "label": category,
                 "field_id": None,
@@ -257,17 +255,15 @@ def build(root, result):
             causes = _unique([row["cause"] for row in members])
             categories = [
                 category
-                for category in rules.CONCERNS
-                if any(
-                    rules.concern_category(row["cause"]["category"]) == category for row in members
-                )
+                for category in rules.CONCERN_KEYS
+                if any(rules.concern_category(row["cause"]) == category for row in members)
             ]
-            category = categories[0]
+            family = rules.scenario_family(members[0]["cause"])
             base = {
                 "step_id": anchor,
-                "target": "receiver" if category == rules.DATABASE_CONCERN else "data",
-                "key": KEYS[category],
-                "label": "／".join(categories),
+                "target": "receiver" if family == rules.DATABASE_FAILURE else "data",
+                "key": rules.SCENARIO_KEYS[family],
+                "label": family,
                 "field_id": None,
                 "concern_ids": [
                     concern_ids[channel, anchor, label]
@@ -302,12 +298,8 @@ def build(root, result):
                 {
                     **base,
                     "id": _id(channel + "-rr-scene", [result["case"]["id"], anchor, path_hash]),
-                    "condition": "校验失败"
-                    if len(categories) > 1
-                    else {
-                        rules.INPUT_DATA: "输入数据校验失败",
-                        rules.DATABASE_CONCERN: "数据库异常",
-                    }[category],
+                    "condition": family + "导致本次业务操作失败",
+                    "rr_scenario_family": family,
                     "expected": expected,
                     "status": "active",
                     "analysis": "\n".join(
@@ -333,6 +325,12 @@ def build(root, result):
                     "rr_records": [
                         {
                             **deepcopy(member),
+                            "concern_label": rules.concern_category(member["cause"]),
+                            "concern_ids": [
+                                concern_ids[
+                                    channel, anchor, rules.concern_category(member["cause"])
+                                ]
+                            ],
                             **(
                                 {"comparison": deepcopy(comparisons[member["id"]])}
                                 if member["id"] in comparisons

@@ -7,14 +7,47 @@ from scene_completion.analysis.concerns.constraint_atoms import normalize_rules
 INPUT = "输入校验"
 FIELD = "字段约束"
 DATABASE = "数据库异常"
-# Cause families retain the source rule type; only these two are concerns.
-INPUT_DATA = "输入数据关注点"
-DATABASE_CONCERN = "数据库异常关注点"
-CONCERNS = (INPUT_DATA, DATABASE_CONCERN)
+# Detailed concerns stay on interactions; these two families only group scenes.
+INPUT_DATA = "输入数据异常"
+DATABASE_FAILURE = "外部数据库不可用"
+SCENARIO_KEYS = {INPUT_DATA: "rr.input_data", DATABASE_FAILURE: "rr.database_failure"}
+CONCERN_KEYS = {
+    "数据完整性": "rr.input.completeness",
+    "数据类型": "rr.input.type",
+    "数据格式": "rr.input.format",
+    "数据长度": "rr.input.length",
+    "数据大小": "rr.input.size",
+    "数据范围": "rr.input.range",
+    "数据合法性": "rr.input.legality",
+    FIELD: "rr.field_constraint",
+    "数据库服务可用性": "rr.database_availability",
+}
+RULE_CONCERNS = {
+    "required": "数据完整性",
+    "empty": "数据完整性",
+    "type": "数据类型",
+    "format": "数据格式",
+    "min_length": "数据长度",
+    "max_length": "数据长度",
+    "max_size": "数据大小",
+    "minimum": "数据范围",
+    "maximum": "数据范围",
+    "enum": "数据合法性",
+    "legality": "数据合法性",
+    "validation": "数据合法性",
+}
 
 
-def concern_category(cause_category):
-    return {INPUT: INPUT_DATA, FIELD: INPUT_DATA, DATABASE: DATABASE_CONCERN}[cause_category]
+def concern_category(cause):
+    if cause["category"] == DATABASE:
+        return "数据库服务可用性"
+    if cause["category"] == FIELD:
+        return FIELD
+    return RULE_CONCERNS[cause["rule"]]
+
+
+def scenario_family(cause):
+    return DATABASE_FAILURE if cause["category"] == DATABASE else INPUT_DATA
 
 
 AUTH = re.compile(r"Authorization|Idempotency-Key|x-service-id|权限|认证|Bearer", re.I)

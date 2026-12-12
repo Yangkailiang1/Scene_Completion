@@ -166,9 +166,11 @@ def _ground(interactions, fields, contract, tests):
 
 
 def scenario_key(row):
-    """A scenario is one system treatment path at one interaction."""
+    """One failure family and treatment path at one system interaction."""
     if row["interaction_id"] and row["path_verified"] and not row.get("pending_reason"):
-        return row["interaction_id"], fingerprint(row["handling"])
+        return row["interaction_id"], fingerprint(
+            [rules.scenario_family(row["cause"]), row["handling"]]
+        )
     return None
 
 
@@ -202,7 +204,7 @@ def _concerns(records):
     for row in records:
         if not (anchor := row["interaction_id"]) or row.get("pending_reason"):
             continue
-        category = rules.concern_category(row["cause"]["category"])
+        category = rules.concern_category(row["cause"])
         concern = concerns.setdefault(
             (anchor, category),
             {
@@ -230,6 +232,7 @@ def _scenarios(records):
             {
                 "id": _id("RR-SC", *key),
                 "interaction_id": row["interaction_id"],
+                "family": rules.scenario_family(row["cause"]),
                 "handling": row["handling"],
                 "causes": [],
             },
@@ -243,7 +246,7 @@ def _scenarios(records):
                     "concern_id": _id(
                         "RR-CP",
                         row["interaction_id"],
-                        rules.concern_category(row["cause"]["category"]),
+                        rules.concern_category(row["cause"]),
                     ),
                     "records": [row["id"]],
                     "example_trigger": row["trigger"],
