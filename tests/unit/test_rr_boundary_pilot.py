@@ -10,7 +10,10 @@ MINI = Path(__file__).resolve().parents[2] / "datasets" / "mini-mall" / "输入�
 def test_original_mini_query_preserves_what_each_source_actually_covers():
     result = run(MINI, "UC-002")
     assert [row["id"] for row in result["interactions"]] == ["RR-002-REQ"]
-    assert {row["category"] for row in result["concerns"]} == {"输入校验", "数据库异常"}
+    assert {row["category"] for row in result["concerns"]} == {
+        rules.INPUT_DATA,
+        rules.DATABASE_CONCERN,
+    }
     assert {row["interaction_id"] for row in result["concerns"] + result["scenarios"]} == {
         "RR-002-REQ"
     }
@@ -127,7 +130,7 @@ def test_explicit_ui_failure_is_eligible_without_http_status(tmp_path):
     assert any(row["record_id"] == "TEST-UC-002-PAGE_LOW" for row in result["pending"])
 
 
-def test_generation_merges_across_concerns_and_preserves_all_cause_links():
+def test_input_validation_and_field_rules_share_one_concern_and_keep_all_causes():
     from scene_completion.workflow.rr_boundary.pilot import _generation_handling, _record
     from scene_completion.workflow.rr_boundary.result_bundle import build
 
@@ -135,7 +138,15 @@ def test_generation_merges_across_concerns_and_preserves_all_cause_links():
     bundle = build(MINI, result)
     scenes = bundle["channels"]["G"]["scenarios"]
     assert len(scenes) == 1
-    assert set(scenes[0]["rr_concern_labels"]) == {"输入校验", "字段约束"}
+    assert len(result["concerns"]) == len(bundle["channels"]["G"]["concerns"]) == 1
+    assert scenes[0]["rr_concern_labels"] == [rules.INPUT_DATA]
+    assert {row["cause"]["category"] for row in scenes[0]["rr_records"]} == {
+        rules.INPUT,
+        rules.FIELD,
+    }
+    assert {row["concern_id"] for row in result["scenarios"][0]["causes"]} == {
+        result["concerns"][0]["id"]
+    }
     assert set(scenes[0]["concern_ids"]) == {
         row["id"] for row in bundle["channels"]["G"]["concerns"]
     }
@@ -178,6 +189,7 @@ def test_different_documented_treatments_override_defaults_and_remain_distinct(t
     result = run(root, "UC-001", generation_only=True)
     scenes = build(root, result)["channels"]["G"]["scenarios"]
     assert len(scenes) == 2
+    assert len({cid for row in scenes for cid in row["concern_ids"]}) == 1
     assert {row["handling_status"] for row in scenes} == {"documented"}
     assert all(row["rr_handling"]["response_status"] == 400 for row in scenes)
     assert {row["rr_handling"]["actions"][-1] for row in scenes} == {"返回输入步骤", "停止当前用例"}

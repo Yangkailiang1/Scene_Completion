@@ -36,8 +36,8 @@ def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverag
     assert len(bundle["channels"]["G"]["concerns"]) == 1
     assert len(bundle["channels"]["G"]["pending"]) == 9
     assert bundle["channels"]["G"]["scenarios"] == []
-    e = next(s for s in bundle["channels"]["E"]["scenarios"] if s["key"] == "rr.input_validation")
-    gt = next(s for s in bundle["channels"]["GT"]["scenarios"] if s["key"] == "rr.input_validation")
+    e = next(s for s in bundle["channels"]["E"]["scenarios"] if s["key"] == "rr.input_data")
+    gt = next(s for s in bundle["channels"]["GT"]["scenarios"] if s["key"] == "rr.input_data")
     assert len(e["rr_causes"]) == 1
     assert len(gt["rr_causes"]) == 5
     assert not same_failure_text(e, gt)
@@ -59,7 +59,9 @@ def test_rr_project_uses_standard_editor_and_preserves_independent_cause_coverag
     gt_case = gt["rr_records"][0]
     assert gt_case["comparison"]["G"]["status"] == "原因命中，处理路径待定"
     registry = client.get(prefix + "/registry").json()["registry"]
-    assert registry["definitions"]["rr.input_validation"]["enabled"] is True
+    assert {
+        key: row["label"] for key, row in registry["definitions"].items() if row["enabled"]
+    } == {"rr.input_data": "输入数据关注点", "rr.database_failure": "数据库异常关注点"}
 
     concern = bundle["channels"]["G"]["concerns"][0]
     concern["condition"] += "（人工核对）"
@@ -104,7 +106,7 @@ def test_generation_only_merges_causes_without_reading_inverse_tests(tmp_path):
     assert bundle["channels"]["G"]["pending"] == []
     assert all(s["step_id"] == "RR-002-REQ" for s in scenes)
     scene = scenes[0]
-    assert scene["condition"] == "输入校验失败"
+    assert scene["condition"] == "输入数据校验失败"
     assert len(scene["rr_causes"]) == len(scene["rr_records"]) == 9
     assert {"query.pageSize < 1", "query.pageSize > 100"} <= {
         row["trigger"] for row in scene["rr_records"]

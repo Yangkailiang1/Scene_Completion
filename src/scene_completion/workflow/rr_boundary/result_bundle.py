@@ -12,9 +12,8 @@ from scene_completion.workflow.rr_boundary import rules, sources
 from scene_completion.workflow.rr_boundary.pilot import scenario_key
 
 KEYS = {
-    rules.INPUT: "rr.input_validation",
-    rules.FIELD: "rr.field_constraint",
-    rules.DATABASE: "rr.database_failure",
+    rules.INPUT_DATA: "rr.input_data",
+    rules.DATABASE_CONCERN: "rr.database_failure",
 }
 RULES = {
     "required": "必填",
@@ -198,7 +197,10 @@ def build(root, result):
         for record in records:
             if record.get("pending_reason"):
                 continue
-            category, anchor = record["cause"]["category"], record["interaction_id"]
+            category, anchor = (
+                rules.concern_category(record["cause"]["category"]),
+                record["interaction_id"],
+            )
             grouped.setdefault((anchor, category), []).append(record)
         for (anchor, category), members in grouped.items():
             ident = _id(channel + "-rr-concern", [result["case"]["id"], anchor, category])
@@ -207,7 +209,7 @@ def build(root, result):
                 {
                     "id": ident,
                     "step_id": anchor,
-                    "target": "receiver" if category == rules.DATABASE else "data",
+                    "target": "receiver" if category == rules.DATABASE_CONCERN else "data",
                     "key": KEYS[category],
                     "label": category,
                     "field_id": None,
@@ -221,10 +223,13 @@ def build(root, result):
             )
         by_path = {}
         for record in records:
-            category, anchor = record["cause"]["category"], record["interaction_id"]
+            category, anchor = (
+                rules.concern_category(record["cause"]["category"]),
+                record["interaction_id"],
+            )
             base = {
                 "step_id": anchor,
-                "target": "receiver" if category == rules.DATABASE else "data",
+                "target": "receiver" if category == rules.DATABASE_CONCERN else "data",
                 "key": KEYS[category],
                 "label": category,
                 "field_id": None,
@@ -252,13 +257,15 @@ def build(root, result):
             causes = _unique([row["cause"] for row in members])
             categories = [
                 category
-                for category in rules.CATEGORIES
-                if any(row["cause"]["category"] == category for row in members)
+                for category in rules.CONCERNS
+                if any(
+                    rules.concern_category(row["cause"]["category"]) == category for row in members
+                )
             ]
             category = categories[0]
             base = {
                 "step_id": anchor,
-                "target": "receiver" if category == rules.DATABASE else "data",
+                "target": "receiver" if category == rules.DATABASE_CONCERN else "data",
                 "key": KEYS[category],
                 "label": "／".join(categories),
                 "field_id": None,
@@ -298,9 +305,8 @@ def build(root, result):
                     "condition": "校验失败"
                     if len(categories) > 1
                     else {
-                        rules.INPUT: "输入校验失败",
-                        rules.FIELD: "字段约束校验失败",
-                        rules.DATABASE: "数据库异常",
+                        rules.INPUT_DATA: "输入数据校验失败",
+                        rules.DATABASE_CONCERN: "数据库异常",
                     }[category],
                     "expected": expected,
                     "status": "active",

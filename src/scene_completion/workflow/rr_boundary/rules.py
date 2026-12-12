@@ -7,7 +7,16 @@ from scene_completion.analysis.concerns.constraint_atoms import normalize_rules
 INPUT = "输入校验"
 FIELD = "字段约束"
 DATABASE = "数据库异常"
-CATEGORIES = (INPUT, FIELD, DATABASE)
+# Cause families retain the source rule type; only these two are concerns.
+INPUT_DATA = "输入数据关注点"
+DATABASE_CONCERN = "数据库异常关注点"
+CONCERNS = (INPUT_DATA, DATABASE_CONCERN)
+
+
+def concern_category(cause_category):
+    return {INPUT: INPUT_DATA, FIELD: INPUT_DATA, DATABASE: DATABASE_CONCERN}[cause_category]
+
+
 AUTH = re.compile(r"Authorization|Idempotency-Key|x-service-id|权限|认证|Bearer", re.I)
 DB = r"(?:数据库(?:服务)?|[\w]*DatabaseService)"
 DB_CAUSES = {

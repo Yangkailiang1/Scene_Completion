@@ -202,7 +202,7 @@ def _concerns(records):
     for row in records:
         if not (anchor := row["interaction_id"]) or row.get("pending_reason"):
             continue
-        category = row["cause"]["category"]
+        category = rules.concern_category(row["cause"]["category"])
         concern = concerns.setdefault(
             (anchor, category),
             {
@@ -240,7 +240,11 @@ def _scenarios(records):
             scenario["causes"].append(
                 {
                     "cause": row["cause"],
-                    "concern_id": _id("RR-CP", row["interaction_id"], row["cause"]["category"]),
+                    "concern_id": _id(
+                        "RR-CP",
+                        row["interaction_id"],
+                        rules.concern_category(row["cause"]["category"]),
+                    ),
                     "records": [row["id"]],
                     "example_trigger": row["trigger"],
                 }
