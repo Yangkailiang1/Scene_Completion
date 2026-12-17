@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { rrStepNumbers, makeRows } from "./rrRecords";
 import { RrPipelineInspector } from "./RrPipelineInspector";
 
 vi.mock("./api", () => ({
@@ -299,4 +300,43 @@ describe("RrPipelineInspector", () => {
     await user.click(screen.getByRole("button", { name: /07 原文对照/ }));
     expect(screen.getByRole("button", { name: /已覆盖/ })).toBeTruthy();
   });
+});
+
+it("numbers missing replies per original request and keeps internal components out of Actor", () => {
+  const steps = [
+    ["S1", "main_flow", null],
+    ["V", "derived_return", "S1"],
+    ["L", "derived_return", "S1"],
+    ["S5", "main_flow", null],
+    ["T", "expected_return", "S5"],
+    ["S6", "main_flow", "S5"],
+    ["F", "derived_return", "S1"],
+    ["S8", "main_flow", "S1"],
+  ].map(([id, rr_anchor_mode, parent_id], i) => ({
+    id,
+    order: i + 1,
+    rr_anchor_mode,
+    parent_id,
+  }));
+  expect([...rrStepNumbers(steps).values()]).toEqual([
+    "1",
+    "1.a",
+    "1.b",
+    "2",
+    "2.a",
+    "3",
+    "1.c",
+    "4",
+  ]);
+  expect(rrStepNumbers([{ id: "normal", order: 1 }]).size).toBe(0);
+  const participants = [
+    "system",
+    "external_actor",
+    "internal_component",
+    "external_service",
+  ].map((kind) => ({ id: kind, kind, name: kind }));
+  expect(makeRows({ project: { participants } }).map((r) => r.id)).toEqual([
+    "external_actor",
+    "external_service",
+  ]);
 });

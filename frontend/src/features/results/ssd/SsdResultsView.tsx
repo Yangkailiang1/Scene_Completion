@@ -20,10 +20,16 @@ import {
   SsdAlignmentTable,
   ssdStatusNames as statusNames,
 } from "./SsdAlignmentTable";
-import { getSsdEditor, getSsdResultIndex, saveSsdRevision } from "./api";
+import {
+  getRrSingleCase,
+  getSsdEditor,
+  getSsdResultIndex,
+  saveSsdRevision,
+} from "./api";
 import { MatchEditor, ObservationEditor, StepEditor } from "./SsdEditors";
 import { LocateObservation, locateObservation } from "./LocateObservation";
 import { SsdSourceDialog } from "./SsdSourceDialog";
+import { rrStepNumbers, type Doc } from "./rrRecords";
 import { SequenceDiagram } from "./SequenceDiagram";
 import {
   copy,
@@ -465,6 +471,25 @@ export function SsdResultsView({
       });
     });
   }
+  const single = draft?.analysis_profile === "rr-single-v1";
+  const stepNumbers = rrStepNumbers(single ? draft?.steps || [] : []);
+  const [controls, setControls] = useState<Doc[]>([]);
+  useEffect(() => {
+    let live = true;
+    setControls([]);
+    if (single && caseId) {
+      getRrSingleCase(project, caseId)
+        .then((data) => {
+          if (live) setControls(data.case?.controls || []);
+        })
+        .catch(() => {
+          /* Historical bundles can lack an input contract. */
+        });
+    }
+    return () => {
+      live = false;
+    };
+  }, [project, caseId, single]);
   const generatedOnly = draft?.analysis_mode === "generation_only";
   const displayChannels: Channel[] = generatedOnly ? ["G"] : channels;
   const excludedIds = new Set<string>(snapshot?.scope_excluded_ids || []);
@@ -1105,6 +1130,8 @@ export function SsdResultsView({
             key={draft.case.id}
             steps={draft.steps.filter((step) => step.layer === "RR")}
             channels={draft.channels}
+            controls={controls}
+            numbers={stepNumbers}
             selectedStepId={stepId}
             onSelectStep={(id) => {
               selectStep(id);
@@ -1279,12 +1306,15 @@ export function SsdResultsView({
                 onClick={() => selectStep(step.id)}
               >
                 <small>
-                  步骤{step.order} · {step.id} · {step.layer} ·{" "}
+                  步骤{stepNumbers.get(step.id) || step.order} · {step.id} ·{" "}
+                  {step.layer} ·{" "}
                   {step.kind === "action"
                     ? "本地处理"
-                    : step.direction === "return"
-                      ? "返回"
-                      : "请求"}
+                    : step.rr_anchor_mode === "expected_return"
+                      ? "超时未收到返回"
+                      : step.direction === "return"
+                        ? "返回"
+                        : "请求"}
                 </small>
                 <strong>{step.operation.name}</strong>
                 <span>
@@ -1404,15 +1434,18 @@ export function SsdResultsView({
               <>
                 <div className="results-step-meta">
                   <strong>
-                    步骤{activeStep.order} · {activeStep.id}
+                    步骤{stepNumbers.get(activeStep.id) || activeStep.order} ·{" "}
+                    {activeStep.id}
                   </strong>
                   <span>
                     {activeStep.layer} ·{" "}
                     {activeStep.kind === "action"
                       ? "本地处理"
-                      : activeStep.direction === "return"
-                        ? "返回"
-                        : "请求"}
+                      : activeStep.rr_anchor_mode === "expected_return"
+                        ? "超时未收到返回"
+                        : activeStep.direction === "return"
+                          ? "返回"
+                          : "请求"}
                     {activeStep.parent_id
                       ? (draft.analysis_profile === "rr-boundary-v1" ||
                         draft.analysis_profile === "rr-single-v1"
@@ -1694,17 +1727,18 @@ export function SsdResultsView({
                     {!readonly && (
                       <>
                         <button onClick={() => setStepEdit(copy(activeStep))}>
-                          编辑步骤 {activeStep.order}
+                          编辑步骤{" "}
+                          {stepNumbers.get(activeStep.id) || activeStep.order}
                         </button>
                         <button
-                          aria-label={`上移步骤 ${activeStep.order}`}
+                          aria-label={`上移步骤 ${stepNumbers.get(activeStep.id) || activeStep.order}`}
                           disabled={draft.steps[0]?.id === activeStep.id}
                           onClick={() => moveStep(activeStep.id, -1)}
                         >
                           ↑ 上移
                         </button>
                         <button
-                          aria-label={`下移步骤 ${activeStep.order}`}
+                          aria-label={`下移步骤 ${stepNumbers.get(activeStep.id) || activeStep.order}`}
                           disabled={
                             draft.steps[draft.steps.length - 1]?.id ===
                             activeStep.id
@@ -1726,7 +1760,8 @@ export function SsdResultsView({
                             selectStep(UNBOUND);
                           }}
                         >
-                          删除步骤 {activeStep.order}
+                          删除步骤{" "}
+                          {stepNumbers.get(activeStep.id) || activeStep.order}
                         </button>
                       </>
                     )}

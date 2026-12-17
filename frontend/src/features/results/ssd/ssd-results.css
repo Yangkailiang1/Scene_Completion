@@ -827,3 +827,29 @@
   background: #fef3c7;
   color: #92400e;
 }
+
+.ssd-sequence-message .rr-loop-note {
+  margin: 3px auto;
+  padding: 3px 8px;
+  max-width: 95%;
+  border: 1px dashed #7b9bbe;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #35567a;
+  background: #f3f8ff;
+}
+.rr-loop-note b {
+  margin-right: 6px;
+}
+.ssd-results .ssd-sequence-message .rr-no-reply {
+  border-color: #bc7a20;
+  border-top-style: dotted;
+}
+.ssd-results .ssd-sequence-message .rr-no-reply::after {
+  content: "×";
+  border: none;
+  top: -10px;
+  font: 700 15px/16px system-ui;
+  color: #995300;
+  background: white;
+}

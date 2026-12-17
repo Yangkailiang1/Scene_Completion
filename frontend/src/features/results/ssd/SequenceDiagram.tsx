@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import type { Doc } from "./rrRecords";
 import type { Channel, Observation, Step } from "./types";
 
 function participantKey(step: Step, side: "sender" | "receiver") {
@@ -20,6 +21,8 @@ function compactData(step: Step) {
 export function SequenceDiagram({
   steps,
   channels,
+  controls = [],
+  numbers = new Map(),
   selectedStepId,
   onSelectStep,
 }: {
@@ -28,6 +31,8 @@ export function SequenceDiagram({
     Channel,
     { concerns: Observation[]; scenarios: Observation[] }
   >;
+  controls?: Doc[];
+  numbers?: Map<string, string>;
   selectedStepId: string;
   onSelectStep: (stepId: string) => void;
 }) {
@@ -43,13 +48,13 @@ export function SequenceDiagram({
     participants.map(([id], index) => [id, index]),
   );
   const records = (kind: "concerns" | "scenarios", stepId: string) =>
-    (
-      Object.entries(channels) as [Channel, (typeof channels)[Channel]][]
-    ).flatMap(([channel, value]) =>
-      value[kind]
-        .filter((item) => item.step_id === stepId)
-        .map((item) => ({ ...item, channel })),
-    );
+    (Object.entries(channels) as [Channel, (typeof channels)[Channel]][])
+      .filter(([channel]) => !numbers.size || channel === "G")
+      .flatMap(([channel, value]) =>
+        value[kind]
+          .filter((item) => item.step_id === stepId)
+          .map((item) => ({ ...item, channel })),
+      );
 
   return (
     <section className="ssd-sequence" data-expanded={expanded}>
@@ -60,10 +65,31 @@ export function SequenceDiagram({
         onClick={() => setExpanded(!expanded)}
       >
         <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> RR 交互时序总览 ·{" "}
-        {ordered.length} 条交互 · {participants.length} 个参与者
+        {numbers.size ? (
+          <>
+            主流程{" "}
+            {ordered.filter((s) => s.rr_anchor_mode === "main_flow").length} 步
+            · 补充分支{" "}
+            {
+              ordered.filter((s) =>
+                ["derived_return", "expected_return"].includes(
+                  s.rr_anchor_mode,
+                ),
+              ).length
+            }{" "}
+            条 · 外部 Actor {participants.filter(([, p]) => p.external).length}{" "}
+            个
+          </>
+        ) : (
+          <>
+            {ordered.length} 条交互 · {participants.length} 个参与者
+          </>
+        )}
         {expanded && (
           <span className="ssd-sequence-hint">
-            实线表示请求，虚线表示返回。点击箭头查看交互四元组、关注点和场景。
+            {numbers.size
+              ? "字母分支归属同号请求，× 表示未收到返回。仅统计 G。"
+              : "实线表示请求，虚线表示返回。点击箭头查看交互四元组、关注点和场景。"}
           </span>
         )}
         <span>{expanded ? "收起并查看步骤" : "展开时序图"}</span>
@@ -105,6 +131,13 @@ export function SequenceDiagram({
                     from;
                   const start = Math.min(from, to);
                   const end = Math.max(from, to);
+                  const num = numbers.get(step.id) || step.order;
+                  const timeout = step.rr_anchor_mode === "expected_return";
+                  const loops = controls.filter(
+                    (c) =>
+                      c.kind === "loop" &&
+                      c.step_ids?.includes(step.rr_phase_step_id || step.id),
+                  );
                   const scenarios = records("scenarios", step.id);
                   const concernCount = records("concerns", step.id).length;
                   return (
@@ -128,7 +161,7 @@ export function SequenceDiagram({
                         aria-current={
                           selectedStepId === step.id ? "step" : undefined
                         }
-                        aria-label={`时序图消息步骤${step.order} ${step.sender.name} 到 ${step.receiver.name}`}
+                        aria-label={`时序图消息步骤${num} ${timeout ? "未收到返回 " : ""}${step.sender.name} 到 ${step.receiver.name}`}
                         onClick={() => {
                           onSelectStep(step.id);
                           setExpanded(false);
@@ -138,7 +171,14 @@ export function SequenceDiagram({
                           className="ssd-sequence-arrow-label"
                           title={step.operation.name}
                         >
-                          {step.order}. {step.operation.name || "未命名操作"}
+                          {num}
+                          {numbers.has(step.id) &&
+                          step.rr_anchor_mode !== "main_flow"
+                            ? " "
+                            : ". "}
+                          {timeout
+                            ? "等待" + step.sender.name + "响应超时"
+                            : step.operation.name || "未命名操作"}
                           {step.rr_anchor_mode === "derived_return" && (
                             <span className="rr-seq-branch-tag">
                               补全异常返回 (@{step.rr_phase_step_id})
@@ -146,14 +186,24 @@ export function SequenceDiagram({
                           )}
                           {step.rr_anchor_mode === "expected_return" && (
                             <span className="rr-seq-branch-tag is-timeout">
-                              预期超时返回 (@{step.rr_phase_step_id})
+                              未收到返回 (@{step.rr_phase_step_id})
                             </span>
                           )}
                         </span>
                         <span
-                          className="ssd-sequence-arrow"
+                          className={
+                            timeout
+                              ? "ssd-sequence-arrow rr-no-reply"
+                              : "ssd-sequence-arrow"
+                          }
                           aria-hidden="true"
                         />
+                        {loops.map((loop) => (
+                          <span className="rr-loop-note" key={loop.id}>
+                            <b>loop · {step.rr_phase_step_id || step.id}</b>{" "}
+                            {loop.description}
+                          </span>
+                        ))}
                         <span className="ssd-sequence-message-meta">
                           <span
                             className="ssd-sequence-data"

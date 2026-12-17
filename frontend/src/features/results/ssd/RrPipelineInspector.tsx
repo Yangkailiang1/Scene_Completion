@@ -121,6 +121,110 @@ function RunDetails({ data, close }: { data: Doc; close: () => void }) {
   );
 }
 
+function InputExplanation({ row }: { row: Row }) {
+  const x = row.raw;
+  switch (row.kind) {
+    case "effect":
+      return (
+        <>
+          <p>
+            前置条件决定能否执行。操作效果用于判断后续失败时已发生哪些业务变化。
+          </p>
+          <h4>执行前须满足</h4>
+          {x.preconditions?.map((p: Doc, i: number) => (
+            <p key={i}>{p.predicate}</p>
+          ))}
+          {!x.preconditions?.length && <p>未记录前置条件</p>}
+          <h4>执行成功后</h4>
+          {x.effects?.map((e: Doc, i: number) => (
+            <article key={i}>
+              <strong>{e.description}</strong>
+              <p>
+                顺序 {e.order} · {e.scope === "external" ? "外部" : "本地"} ·{" "}
+                {e.reversible ? "可撤销" : "不可直接撤销"}
+              </p>
+            </article>
+          ))}
+          {!x.effects?.length && <p>未记录业务状态变化</p>}
+        </>
+      );
+    case "state":
+      return (
+        <>
+          <p>
+            已记录的状态迁移。当前脚本用状态集合辅助判断前置条件，未逐条推导迁移异常。
+          </p>
+          {x.transitions?.map((t: Doc, i: number) => (
+            <article key={i}>
+              <strong>
+                {t.from} → {t.to}
+              </strong>
+              <p>
+                {t.step_id || "未关联步骤"} · {t.action}
+              </p>
+            </article>
+          ))}
+          {!x.transitions?.length && <p>只提供了状态枚举。</p>}
+        </>
+      );
+    case "decision":
+      return (
+        <>
+          <p>
+            {x.step_id} ·
+            按优先级选择业务处理。当前只记录规则，未命中时按兜底处理，不自动判为异常。
+          </p>
+          {x.priority_chain?.map((t: Doc, i: number) => (
+            <article key={i}>
+              <strong>
+                {t.rank} · {t.condition}
+              </strong>
+              <p>{t.outcome}</p>
+            </article>
+          ))}
+          {x.fallback && (
+            <p>
+              兜底 · {x.fallback.condition} → {x.fallback.action}
+            </p>
+          )}
+        </>
+      );
+    case "control":
+      return (
+        <>
+          <p>{row.sub}</p>
+          {x.kind === "loop" && (
+            <p>
+              {x.item_dependency === "sequential"
+                ? "顺序执行，分别检查首项和中途失败"
+                : x.item_dependency === "independent"
+                  ? "独立处理"
+                  : "依赖关系未确认"}{" "}
+              ·{" "}
+              {x.atomic === undefined
+                ? "未声明原子性"
+                : x.atomic
+                  ? "整体原子"
+                  : "非原子"}
+            </p>
+          )}
+        </>
+      );
+    case "context":
+    case "shared":
+      return (
+        <p>
+          {x.step_id || "用例范围"} ·{" "}
+          {x.kind === "handling"
+            ? "统一处理约定，用于决定失败后的响应、流程、状态与恢复方式"
+            : "补充字段或操作未表达的业务约束"}
+        </p>
+      );
+    default:
+      return <p>{row.sub}</p>;
+  }
+}
+
 function Details({
   data,
   row,
@@ -315,8 +419,14 @@ function Details({
                 ))}
               </>
             )}
-            {input && row.kind !== "step" && <p>{row.sub}</p>}
+            {input && row.kind !== "step" && <InputExplanation row={row} />}
             {row.stage > 0 && row.stage < 5 && <p>{row.sub}</p>}
+            {row.stage === 2 && (
+              <p>
+                所属请求 {x.request_id || "待确认"} · 触发位置 {x.phase_step_id}
+                。这里定位关注点的挂载位置，原文异常见 07 对照。
+              </p>
+            )}
             {row.stage === 5 && (
               <>
                 <h4>{impacts[x.failure_impact_level]}</h4>

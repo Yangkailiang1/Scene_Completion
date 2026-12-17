@@ -31,12 +31,12 @@ export const statusLabels: Record<string, string> = {
 };
 export const category: Record<string, string> = {
   step: "SSD 步骤",
-  actor: "参与者",
-  effect: "操作效果",
+  actor: "外部参与者（Actor）",
+  effect: "操作前置条件与效果",
   state: "状态机",
-  control: "控制条件",
+  control: "流程控制",
   decision: "决策表",
-  context: "用例约束",
+  context: "本用例补充规则",
   shared: "公共约束",
   exception: "原文异常",
   diff: "逐条对照",
@@ -118,7 +118,15 @@ export function makeRows(d: Doc) {
             (x.data?.map((v: Doc) => v.id).join("、") || "无消息字段"),
     );
   for (const x of d.project?.participants || [])
-    add(0, "actor", x.id, x, x.name, x.kind);
+    if (["external_actor", "external_service"].includes(x.kind))
+      add(
+        0,
+        "actor",
+        x.id,
+        x,
+        x.name,
+        x.kind === "external_actor" ? "外部用户" : "外部服务",
+      );
   for (const x of c.operation_effects || [])
     add(
       0,
@@ -134,7 +142,14 @@ export function makeRows(d: Doc) {
   for (const x of c.state_machines || [])
     add(0, "state", x.entity, x, x.entity, x.states?.join(" · "));
   for (const x of c.controls || [])
-    add(0, "control", x.id, x, x.description, x.step_ids?.join("、"));
+    add(
+      0,
+      "control",
+      x.id,
+      x,
+      x.description,
+      [x.kind, x.step_ids?.join("、")].join(" · "),
+    );
   for (const x of c.decision_tables || [])
     add(0, "decision", x.id, x, x.operation, x.step_id);
   for (const x of c.context || [])
@@ -284,4 +299,28 @@ export function relatedRows(rows: Row[], root: Row) {
       (upstream.has(r.key) || downstream.has(r.key)) &&
       (root.stage === 7 || r.stage !== 7),
   );
+}
+
+// Presentation only. Preserve stored step IDs, parent references and revision order.
+export function rrStepNumbers(steps: Doc[]) {
+  const numbers = new Map<string, string>();
+  const branches = new Map<string, number>();
+  let main = 0;
+  for (const step of [...steps].sort((a, b) => a.order - b.order)) {
+    if (step.rr_anchor_mode === "main_flow") {
+      numbers.set(step.id, String(++main));
+    } else if (
+      ["derived_return", "expected_return"].includes(step.rr_anchor_mode)
+    ) {
+      const parent = numbers.get(step.parent_id);
+      if (!parent) continue;
+      const n = (branches.get(step.parent_id) || 0) + 1;
+      branches.set(step.parent_id, n);
+      let suffix = "";
+      for (let k = n; k > 0; k = Math.floor((k - 1) / 26))
+        suffix = String.fromCharCode(97 + ((k - 1) % 26)) + suffix;
+      numbers.set(step.id, parent + "." + suffix);
+    }
+  }
+  return numbers;
 }
