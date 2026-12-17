@@ -1098,7 +1098,8 @@ export function SsdResultsView({
       )}
       {resultArea === "case" &&
         caseMode === "steps" &&
-        draft?.analysis_profile === "rr-boundary-v1" &&
+        (draft?.analysis_profile === "rr-boundary-v1" ||
+          draft?.analysis_profile === "rr-single-v1") &&
         draft.steps.some((step) => step.layer === "RR") && (
           <SequenceDiagram
             key={draft.case.id}
@@ -1413,7 +1414,8 @@ export function SsdResultsView({
                         ? "返回"
                         : "请求"}
                     {activeStep.parent_id
-                      ? (draft.analysis_profile === "rr-boundary-v1"
+                      ? (draft.analysis_profile === "rr-boundary-v1" ||
+                        draft.analysis_profile === "rr-single-v1"
                           ? " · 对应请求 "
                           : " · 展开自 ") + activeStep.parent_id
                       : ""}
@@ -1421,12 +1423,16 @@ export function SsdResultsView({
                 </div>
                 <details
                   className="ssd-step-context"
-                  open={draft.analysis_profile === "rr-boundary-v1"}
+                  open={
+                    draft.analysis_profile === "rr-boundary-v1" ||
+                    draft.analysis_profile === "rr-single-v1"
+                  }
                 >
                   <summary title={activeStep.operation.name}>
                     交互四元组（展开查看／编辑） · {activeStep.sender.name} →{" "}
                     {activeStep.receiver.name} ·{" "}
-                    {draft.analysis_profile === "rr-boundary-v1"
+                    {draft.analysis_profile === "rr-boundary-v1" ||
+                    draft.analysis_profile === "rr-single-v1"
                       ? activeStep.operation.name
                       : activeStep.operation.kinds.join("/") ||
                         (entityOnly &&

@@ -59,3 +59,11 @@ export async function exportSsdBusinessReport(
 export function getReviewSummary(project: string, body: object = {}) {
   return resultSummary(project, "ssd-review/summary", body);
 }
+
+export function getRrSingleIndex(project: string) {
+  return resultGet(project, "rr-single");
+}
+
+export function getRrSingleCase(project: string, caseId: string) {
+  return resultGet(project, `rr-single/${encodeURIComponent(caseId)}`);
+}

@@ -1,0 +1,438 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RR Single-Case Exception Completion Frozen Contract (rr-single-v1)",
+  "definitions": {
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\s/\\\\]+$"
+    },
+    "NonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "document", "layer", "location"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "document": { "$ref": "#/definitions/NonEmptyString" },
+        "layer": { "enum": ["RR", "SR", "AR", "SSD", "background"] },
+        "location": { "$ref": "#/definitions/NonEmptyString" },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 },
+        "quote": { "$ref": "#/definitions/NonEmptyString" }
+      }
+    },
+    "Participant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "source_ids"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "name": { "$ref": "#/definitions/NonEmptyString" },
+        "kind": {
+          "enum": [
+            "system",
+            "external_actor",
+            "external_service",
+            "internal_component",
+            "unknown"
+          ]
+        },
+        "technology": { "$ref": "#/definitions/NonEmptyString" },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "ContextSnippet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "source_ids"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "kind": { "enum": ["rule", "handling", "background", "constraint"] },
+        "step_id": { "type": ["string", "null"] },
+        "text": { "$ref": "#/definitions/NonEmptyString" },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "FieldSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "name": { "$ref": "#/definitions/NonEmptyString" },
+        "type": { "$ref": "#/definitions/NonEmptyString" },
+        "required": { "type": "boolean" },
+        "constraints": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/NonEmptyString" }
+        },
+        "role": { "enum": ["business", "authentication", "external_status", "identifier"] },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "InteractionStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "sender",
+        "receiver",
+        "operation",
+        "data",
+        "direction",
+        "parent_id",
+        "source_ids"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "kind": { "const": "interaction" },
+        "sender": { "$ref": "#/definitions/Id" },
+        "receiver": { "$ref": "#/definitions/Id" },
+        "operation": { "$ref": "#/definitions/NonEmptyString" },
+        "data": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/FieldSpec" }
+        },
+        "direction": { "enum": ["request", "return"] },
+        "parent_id": { "type": ["string", "null"] },
+        "interaction_mode": { "enum": ["management", "runtime"] },
+        "api_id": { "type": ["string", "null"] },
+        "timeout_seconds": { "type": ["number", "null"], "minimum": 0 },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "ActionStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "executor", "operation", "request_id", "source_ids"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "kind": { "const": "action" },
+        "executor": { "$ref": "#/definitions/Id" },
+        "operation": { "$ref": "#/definitions/NonEmptyString" },
+        "request_id": { "type": ["string", "null"] },
+        "field_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "uniqueItems": true
+        },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "ControlBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "step_ids", "description", "source_ids"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "kind": { "enum": ["loop", "alt", "opt", "async", "scheduled", "sequence"] },
+        "step_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "item_dependency": { "enum": ["sequential", "independent", "unknown"] },
+        "atomic": { "type": "boolean" },
+        "description": { "$ref": "#/definitions/NonEmptyString" },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "StateMachine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity", "states", "transitions", "source_ids"],
+      "properties": {
+        "entity": { "$ref": "#/definitions/NonEmptyString" },
+        "states": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/NonEmptyString" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "action", "to", "source_ids"],
+            "properties": {
+              "from": { "$ref": "#/definitions/NonEmptyString" },
+              "actor": { "$ref": "#/definitions/NonEmptyString" },
+              "action": { "$ref": "#/definitions/NonEmptyString" },
+              "to": { "$ref": "#/definitions/NonEmptyString" },
+              "step_id": { "type": ["string", "null"] },
+              "source_ids": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/Id" },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "OperationEffectSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step_id", "operation", "preconditions", "effects"],
+      "properties": {
+        "step_id": { "$ref": "#/definitions/Id" },
+        "operation": { "$ref": "#/definitions/NonEmptyString" },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subject", "kind", "predicate", "operator", "value", "source_ids"],
+            "properties": {
+              "subject": { "$ref": "#/definitions/NonEmptyString" },
+              "kind": { "enum": ["op_state", "op_precondition", "input", "authentication", "permission"] },
+              "field_id": { "type": ["string", "null"] },
+              "predicate": { "$ref": "#/definitions/NonEmptyString" },
+              "operator": { "$ref": "#/definitions/NonEmptyString" },
+              "value": {},
+              "source_ids": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/Id" },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["order", "target", "description", "scope", "reversible", "source_ids"],
+            "properties": {
+              "order": { "type": "integer", "minimum": 1 },
+              "target": { "$ref": "#/definitions/NonEmptyString" },
+              "description": { "$ref": "#/definitions/NonEmptyString" },
+              "scope": { "enum": ["local", "external"] },
+              "reversible": { "type": "boolean" },
+              "can_fail": { "type": "boolean" },
+              "source_ids": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/Id" },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "DecisionTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "step_id", "operation", "priority_chain", "source_ids"],
+      "properties": {
+        "id": { "$ref": "#/definitions/Id" },
+        "step_id": { "$ref": "#/definitions/Id" },
+        "operation": { "$ref": "#/definitions/NonEmptyString" },
+        "priority_chain": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rank", "condition", "outcome", "source_ids"],
+            "properties": {
+              "rank": { "type": "integer", "minimum": 1 },
+              "condition": { "$ref": "#/definitions/NonEmptyString" },
+              "outcome": { "$ref": "#/definitions/NonEmptyString" },
+              "source_ids": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/Id" },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "fallback": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["condition", "action"],
+          "properties": {
+            "condition": { "$ref": "#/definitions/NonEmptyString" },
+            "action": { "$ref": "#/definitions/NonEmptyString" }
+          }
+        },
+        "source_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "project_id", "name", "participants", "sources"],
+      "properties": {
+        "version": { "const": "rr-single-v1" },
+        "kind": { "const": "project" },
+        "project_id": { "$ref": "#/definitions/Id" },
+        "name": { "$ref": "#/definitions/NonEmptyString" },
+        "participants": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/definitions/Participant" }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/Source" }
+        },
+        "shared_context": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ContextSnippet" }
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "project_id", "case_id", "name", "steps", "sources"],
+      "properties": {
+        "version": { "const": "rr-single-v1" },
+        "kind": { "const": "case" },
+        "project_id": { "$ref": "#/definitions/Id" },
+        "case_id": { "$ref": "#/definitions/Id" },
+        "name": { "$ref": "#/definitions/NonEmptyString" },
+        "goal": { "$ref": "#/definitions/NonEmptyString" },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/definitions/InteractionStep" },
+              { "$ref": "#/definitions/ActionStep" }
+            ]
+          }
+        },
+        "controls": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ControlBlock" }
+        },
+        "state_machines": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/StateMachine" }
+        },
+        "operation_effects": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/OperationEffectSpec" }
+        },
+        "decision_tables": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/DecisionTable" }
+        },
+        "context": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ContextSnippet" }
+        },
+        "shared_context_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Id" },
+          "uniqueItems": true
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/Source" }
+        }
+      }
+    },
+    "existing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "project_id",
+        "case_id",
+        "complete",
+        "sources",
+        "exceptions"
+      ],
+      "properties": {
+        "version": { "const": "rr-single-v1" },
+        "kind": { "const": "existing" },
+        "project_id": { "$ref": "#/definitions/Id" },
+        "case_id": { "$ref": "#/definitions/Id" },
+        "complete": { "type": "boolean" },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Source" }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "step_id", "condition", "expected", "source_ids"],
+            "properties": {
+              "id": { "$ref": "#/definitions/Id" },
+              "step_id": { "type": ["string", "null"] },
+              "condition": { "$ref": "#/definitions/NonEmptyString" },
+              "expected": { "type": ["string", "null"] },
+              "source_ids": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/Id" },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

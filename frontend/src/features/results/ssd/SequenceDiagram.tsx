@@ -139,6 +139,16 @@ export function SequenceDiagram({
                           title={step.operation.name}
                         >
                           {step.order}. {step.operation.name || "未命名操作"}
+                          {step.rr_anchor_mode === "derived_return" && (
+                            <span className="rr-seq-branch-tag">
+                              补全异常返回 (@{step.rr_phase_step_id})
+                            </span>
+                          )}
+                          {step.rr_anchor_mode === "expected_return" && (
+                            <span className="rr-seq-branch-tag is-timeout">
+                              预期超时返回 (@{step.rr_phase_step_id})
+                            </span>
+                          )}
                         </span>
                         <span
                           className="ssd-sequence-arrow"

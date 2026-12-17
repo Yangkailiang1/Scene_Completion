@@ -1,7 +1,8 @@
 import { setResultEpoch } from "./shared/resultRequests";
 import { useCallback, useEffect, useState } from "react";
-import { getSsdResultIndex } from "./ssd/api";
+import { getSsdResultIndex, getRrSingleIndex } from "./ssd/api";
 import { SsdResultsView } from "./ssd/SsdResultsView";
+import { RrPipelineInspector } from "./ssd/RrPipelineInspector";
 import { SavedResultsView } from "./saved/SavedResultsView";
 import type { SsdReviewSelection } from "../review/SsdReviewHandoff";
 import { getProjectResultIndex } from "./project/api";
@@ -26,10 +27,13 @@ export function ResultsView(props: {
     "business_chain" | "architecture"
   >("business_chain");
   const [modern, setModern] = useState<any>(null),
-    [projectIndex, setProjectIndex] = useState<any>(null);
+    [projectIndex, setProjectIndex] = useState<any>(null),
+    [rrSingleIndex, setRrSingleIndex] = useState<any>(null);
   const [probedProject, setProbedProject] = useState<string | null>(null),
     [source, setSource] = useState("ssd");
-  const [scope, setScope] = useState<AnalysisScope | "metrics">("interaction");
+  const [scope, setScope] = useState<AnalysisScope | "metrics" | "pipeline">(
+    "interaction",
+  );
   const [dirty, setDirty] = useState(false),
     [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
@@ -109,6 +113,16 @@ export function ResultsView(props: {
         failures.push(String(e));
       })
       .finally(ready);
+    getRrSingleIndex(props.project)
+      .then((value) => {
+        if (!live) return;
+        setRrSingleIndex(
+          value?.available ? { project: props.project, index: value } : null,
+        );
+      })
+      .catch(() => {
+        if (live) setRrSingleIndex(null);
+      });
     return () => {
       live = false;
     };
@@ -131,7 +145,13 @@ export function ResultsView(props: {
   );
   const hasCurrent =
     hasSsd || available.length > 0 || !!projectData?.legacy_scopes?.length;
-  const activeScope = scope === "metrics" ? "metrics" : "interaction";
+  const hasRrSingle = rrSingleIndex?.project === props.project;
+  const activeScope =
+    scope === "metrics"
+      ? "metrics"
+      : scope === "pipeline" && hasRrSingle
+        ? "pipeline"
+        : "interaction";
   const resultSourceControl = hasCurrent ? (
     <>
       <label className="result-source-selector">
@@ -170,22 +190,29 @@ export function ResultsView(props: {
   const showShared =
     source !== "legacy" && (sharedMode || (!hasSsd && available.length > 0));
   const selectedTab =
-    activeScope === "metrics"
-      ? "metrics"
-      : showShared
-        ? "shared_services"
-        : "interaction";
+    activeScope === "pipeline"
+      ? "pipeline"
+      : activeScope === "metrics"
+        ? "metrics"
+        : showShared
+          ? "shared_services"
+          : "interaction";
   const tabs =
     source === "legacy"
       ? ([
           ["interaction", "交互级"],
           ["metrics", "项目指标"],
         ] as const)
-      : ([
-          ["interaction", "用例交互"],
-          ["shared_services", "共用外部服务"],
-          ["metrics", "项目指标"],
-        ] as const);
+      : hasRrSingle
+        ? ([
+            ["pipeline", "全流程推导 (00→07)"],
+            ["interaction", "最终结果与时序图"],
+          ] as const)
+        : ([
+            ["interaction", "用例交互"],
+            ["shared_services", "共用外部服务"],
+            ["metrics", "项目指标"],
+          ] as const);
   const navigation = (
     <div className="result-scope-tabs" role="tablist" aria-label="结果统计范围">
       {tabs.map(([area, label]) => (
@@ -205,7 +232,13 @@ export function ResultsView(props: {
               setNotice("当前修改尚未保存，请先保存或放弃修改再切换分析范围。");
               return;
             }
-            setScope(area === "metrics" ? "metrics" : "interaction");
+            setScope(
+              area === "metrics"
+                ? "metrics"
+                : area === "pipeline"
+                  ? "pipeline"
+                  : "interaction",
+            );
             setSharedMode(area === "shared_services");
             setNotice("");
           }}
@@ -215,6 +248,19 @@ export function ResultsView(props: {
       ))}
     </div>
   );
+  if (activeScope === "pipeline" && hasRrSingle)
+    return (
+      <RrPipelineInspector
+        project={props.project}
+        index={rrSingleIndex.index}
+        navigation={navigation}
+        onJumpFinalResults={(cid) => {
+          setScope("interaction");
+          setSharedMode(false);
+          setJump({ caseId: cid });
+        }}
+      />
+    );
   if (activeScope === "metrics")
     return (
       <ScopeMetricsSummary

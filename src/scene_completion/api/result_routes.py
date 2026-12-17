@@ -19,6 +19,38 @@ def register(app, service):
     def ssd_result_index(rid: str):
         return ssd_results.index(service.run_dir(rid))
 
+    @app.get("/api/projects/{rid}/rr-single")
+    def rr_single_index(rid: str):
+        idx_path = service.run_dir(rid) / "rr-single" / "index.json"
+        if not idx_path.exists():
+            return {"available": False, "cases": []}
+        return {"available": True, **read_json(idx_path)}
+
+    @app.get("/api/projects/{rid}/rr-single/{case_id}")
+    def rr_single_case(rid: str, case_id: str):
+        rr_dir = service.run_dir(rid) / "rr-single" / case_id
+        if not rr_dir.exists():
+            raise HTTPException(404, f"rr-single artifacts not found for case {case_id}")
+        files = {
+            "project": "00-project.json",
+            "case": "00-case.json",
+            "existing": "00-existing.json",
+            "extraction_meta": "00-extraction-meta.json",
+            "facts": "01-facts.json",
+            "anchors": "02-anchors.json",
+            "concerns": "03-concerns.json",
+            "causes": "04-causes.json",
+            "paths": "05-paths.json",
+            "generated": "06-generated.json",
+            "diff": "07-diff.json",
+            "run_meta": "run-meta.json",
+        }
+        payload = {"version": "rr-single-v1", "case_id": case_id}
+        for key, fname in files.items():
+            fpath = rr_dir / fname
+            payload[key] = read_json(fpath) if fpath.exists() else None
+        return JSONResponse(payload)
+
     @app.get("/api/projects/{rid}/results/{case_id}/editor")
     def ssd_editor(rid: str, case_id: str, revision: str | None = None, compact: bool = False):
         return JSONResponse(
