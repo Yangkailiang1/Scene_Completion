@@ -14,9 +14,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from scene_completion.workflow.rr_single.agent_extract import extract_from_spec
 from scene_completion.workflow.rr_single.llm_helper import EcnuJsonRunner
-from scene_completion.workflow.rr_single.publisher import publish_to_workbench
 from scene_completion.workflow.rr_single.stages import (
     canonical_json_bytes,
     stage_anchors,
@@ -51,6 +49,8 @@ def _print(payload: dict[str, Any]) -> None:
 
 
 def cmd_extract(args: argparse.Namespace) -> int:
+    from scene_completion.workflow.rr_single.agent_extract import extract_from_spec
+
     llm = _make_llm(args.mode, args.env_file, args.model)
     meta = extract_from_spec(args.spec_dir, args.case, args.out_dir, llm=llm)
     if llm is not None:
@@ -261,6 +261,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     published = None
     if args.data_dir:
+        from scene_completion.workflow.rr_single.publisher import publish_to_workbench
+
         published = publish_to_workbench(
             data_dir=args.data_dir,
             project_name=args.name or project.get("name", project["project_id"]),
@@ -296,6 +298,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_publish(args: argparse.Namespace) -> int:
+    from scene_completion.workflow.rr_single.publisher import publish_to_workbench
+
     meta_path = args.out_dir / args.case / "run-meta.json"
     model_summary = (
         _load_json(meta_path) if meta_path.exists() else {"mode": "rule-only", "model_calls": 0}
@@ -381,6 +385,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    # A portable skill includes the rule engine but no network client or workbench.
+    if (Path(__file__).resolve().parents[1] / "RULE_ONLY").is_file() and (
+        args.command in ("extract-from-spec", "publish")
+        or getattr(args, "data_dir", None)
+        or getattr(args, "mode", "rule-only") != "rule-only"
+    ):
+        parser.error("客户试跑包只支持本地规则，模型复核和工作台发布需要完整仓库。")
     return args.func(args)
 
 

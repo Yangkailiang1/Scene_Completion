@@ -29,6 +29,10 @@ description: 将 RR 需求、用例和图表整理为 rr-single-v2 单用例输�
 - 通用或本用例统一处理用 policies，挂在适用步骤与事件，只填原文明确的 response、flow、state、recovery。不要造出默认策略。仅对有引文但适用性不清的必要条件或处理填写 reviews，列出问题与有据可查的结构化 alternatives。无从判断时单列待确认。
 - 不生成关注点、原因、异常分支和场景。直接交付冻结输入及未决问题。若仓库可用，运行 python tools/rr_single_pipeline.py validate --input-dir INPUT --case CASE_ID。上游工作到此完成。
 
-## 本地复核
+## 客户试跑
+
+用户要求试跑时，继续执行交付包内的《客户试跑提示词.md》，仓库对应 docs/reference/rr-agent-pilot.md。交付包以 RULE_ONLY 文件标识。包内已附同版脚本，直接从包根目录运行。首次运行先生成 G，run --g-only 内置正向校验，无需提前读取 E。禁止用外卖演示抽取器处理客户项目。
+
+## 完整仓库复核
 
 仅当用户要求运行补全时按参考方案执行 run。默认 rule-only，获准语义复核时用 ecnu-max。先生成并冻结 G，再单独运行 diff。多个用例独立运行，用 publish --case all 一次发布同一项目。不要把密钥、账本或原始运行目录放入交付包。

@@ -10,9 +10,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from scene_completion.models.clients.model_client import SemanticClient
-from scene_completion.models.transport.http_transport import load_ecnu_env_file
-
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 
 
@@ -43,6 +40,9 @@ class EcnuJsonRunner:
 
     def __post_init__(self) -> None:
         if self.client is None:
+            from scene_completion.models.clients.model_client import SemanticClient
+            from scene_completion.models.transport.http_transport import load_ecnu_env_file
+
             if self.env_file and Path(self.env_file).exists():
                 load_ecnu_env_file(self.env_file)
             model = self.model_name or os.environ.get("ECNU_MAX_MODEL") or "ecnu-max"
