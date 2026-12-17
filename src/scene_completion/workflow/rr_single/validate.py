@@ -186,6 +186,15 @@ def validate_contract(
                             "message": f"internal_component '{step[side]}' cannot appear as an RR boundary interaction party",
                         }
                     )
+            kinds = {part_by_id.get(step[k], {}).get("kind") for k in ("sender", "receiver")}
+            if "system" not in kinds or not (kinds & {"external_actor", "external_service"}):
+                errors.append(
+                    {
+                        "file": "case.json",
+                        "path": f"$.steps[{idx}]",
+                        "message": "RR 交互必须连接当前系统与已确认的外部参与者",
+                    }
+                )
             fids, fe = _check_unique_ids(step["data"], "id", "case.json", f"$.steps[{idx}].data")
             errors.extend(fe)
             fields_by_step[sid] = fids
@@ -249,7 +258,7 @@ def validate_contract(
                 )
             req_id = step["request_id"]
             if req_id is not None:
-                if req_id not in step_by_id or step_by_id[req_id]["kind"] != "interaction":
+                if req_id not in step_by_id or step_by_id[req_id].get("direction") != "request":
                     errors.append(
                         {
                             "file": "case.json",
@@ -444,7 +453,9 @@ def validate_contract(
     }
 
 
-def validate_input_dir(input_dir: Path, case_id: str) -> dict[str, Any]:
+def validate_input_dir(
+    input_dir: Path, case_id: str, *, include_existing: bool = True
+) -> dict[str, Any]:
     """Load and validate project.json, cases/{case_id}/case.json, and optional existing.json."""
     input_dir = Path(input_dir)
     proj_path = input_dir / "project.json"
@@ -463,7 +474,16 @@ def validate_input_dir(input_dir: Path, case_id: str) -> dict[str, Any]:
 
     project = json.loads(proj_path.read_text(encoding="utf-8"))
     case = json.loads(case_path.read_text(encoding="utf-8"))
+    if case.get("case_id") != case_id:
+        return {
+            "valid": False,
+            "errors": [
+                {"file": "case.json", "path": "$.case_id", "message": "case_id 与目录不一致"}
+            ],
+        }
     existing = (
-        json.loads(existing_path.read_text(encoding="utf-8")) if existing_path.exists() else None
+        json.loads(existing_path.read_text(encoding="utf-8"))
+        if include_existing and existing_path.exists()
+        else None
     )
     return validate_contract(project, case, existing)

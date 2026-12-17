@@ -137,3 +137,122 @@ def test_algorithmic_pipeline_evidence_gating_failure_site_and_e_isolation(tmp_p
     assert sha256_bytes(canonical_json_bytes(generated)) == gen_sha_before
     assert diff2["generated_sha256"] == diff1["generated_sha256"]
     assert diff2["summary"]["covered"] < diff1["summary"]["covered"]
+
+
+def test_upstream_non_payment_contract_and_trace(tmp_path):
+    from scene_completion.workflow.rr_single.trace import build_trace
+
+    project = dict(
+        version="rr-single-v1",
+        project_id="P",
+        kind="project",
+        participants=[
+            dict(id=k, name=k, kind=v, source_ids=["R"])
+            for k, v in [("SYS", "system"), ("DEV", "external_actor"), ("REG", "external_service")]
+        ],
+        sources=[dict(id="R", document="rr", layer="RR", location="L1")],
+        shared_context=[dict(id="draft", text="仅草稿（DRAFT）允许发布。", source_ids=["R"])],
+    )
+
+    def request(i, a, b):
+        return dict(
+            id=i,
+            sender=a,
+            receiver=b,
+            operation="发布",
+            kind="interaction",
+            direction="request",
+            parent_id=None,
+            data=[],
+            source_ids=["S"],
+        )
+
+    initial = request("I", "DEV", "SYS")
+    initial["data"] = [dict(id="copies", name="份数", type="integer", required=True)]
+    reply = request("R", "REG", "SYS")
+    reply.update(
+        direction="return",
+        parent_id="Q",
+        data=[dict(id="result", name="受理", constraints=["ACCEPTED 或 REJECTED"])],
+    )
+    case = dict(
+        version="rr-single-v1",
+        project_id="P",
+        kind="case",
+        case_id="UC",
+        name="提交发布申请",
+        steps=[
+            initial,
+            dict(
+                id="V",
+                executor="SYS",
+                kind="action",
+                operation="检查参数",
+                request_id="I",
+                source_ids=["S"],
+            ),
+            dict(
+                id="A",
+                executor="SYS",
+                kind="action",
+                operation="检查发布资格",
+                request_id="I",
+                source_ids=["S"],
+            ),
+            request("Q", "SYS", "REG"),
+            reply,
+        ],
+        shared_context_ids=["draft"],
+        sources=[dict(id="S", document="rr", layer="RR", location="L2")],
+    )
+    assert validate_contract(project, case)["valid"]
+    inputs = tmp_path / "cases" / "UC"
+    inputs.mkdir(parents=True)
+    (tmp_path / "project.json").write_bytes(canonical_json_bytes(project))
+    (inputs / "case.json").write_bytes(canonical_json_bytes(case))
+    (inputs / "existing.json").write_text("invalid", encoding="utf-8")
+    assert validate_input_dir(tmp_path, "UC", include_existing=False)["valid"]
+    docs = {"project": project, "case": case}
+    for k, fn in [
+        ("facts", stage_facts),
+        ("anchors", stage_anchors),
+        ("concerns", stage_concerns),
+        ("causes", stage_causes),
+        ("paths", stage_paths),
+        ("generated", stage_generate),
+    ]:
+        docs[k] = fn(*docs.values(), run_id="regression")
+    assert len(docs["generated"]["scenarios"]) == 3
+    assert "REJECTED" in str(docs["causes"]) and "DRAFT" in str(docs["causes"])
+    assert not any(w in str(docs) for w in ("支付", "payStatus", "订单", "优惠券"))
+    trace = build_trace(docs)
+    ids = {r["record_type"] + ":" + r["record_id"] for r in trace["records"]}
+    assert all(ref in ids for r in trace["records"] for ref in r["input_refs"])
+    assert any({"step:I", "step:V"} <= set(r["input_refs"]) for r in trace["records"])
+    # No aggregation when only state differs.
+    docs.pop("generated")
+    docs["paths"]["paths"][1]["state"] = {"value": "状态待确认"}
+    assert len(stage_generate(*docs.values(), run_id="regression")["scenarios"]) == 4
+    initial["data"] = []
+    facts = stage_facts(project, case, run_id="no-fields")
+    assert any(f["operator"] == "validation" for f in facts["facts"])
+
+
+def test_failure_usage_and_no_cross_project_fallback(tmp_path):
+    import pytest
+
+    from scene_completion.workflow.rr_single.llm_helper import EcnuJsonRunner
+
+    class BrokenJson:
+        def post(self, *args):
+            return {"choices": [{"message": {"content": "{broken"}}], "usage": {"total_tokens": 17}}
+
+    runner = EcnuJsonRunner(client=BrokenJson())
+    with pytest.raises(ValueError):
+        extract_from_spec(FOOD_SPEC_DIR, "UNKNOWN", tmp_path, llm=runner)
+    assert not runner.calls
+    meta = extract_from_spec(FOOD_SPEC_DIR, "UC-ORDER-PAY", tmp_path, llm=runner)
+    assert meta["extraction_mode"] == "baseline-fallback"
+    stats = runner.summary()
+    assert stats["failed"] == stats["fallbacks"] == 1
+    assert stats["total_tokens"] == 17 and stats["adopted"] == 0

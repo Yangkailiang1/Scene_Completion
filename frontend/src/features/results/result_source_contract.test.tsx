@@ -9,7 +9,10 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ResultsView } from "./ResultsView";
 
-const probe = vi.hoisted(() => ({ getSsdResultIndex: vi.fn() }));
+const probe = vi.hoisted(() => ({
+  getRrSingleIndex: async () => ({ available: false }),
+  getSsdResultIndex: vi.fn(),
+}));
 const projectProbe = vi.hoisted(() => ({
   getProjectResultIndex: vi.fn(),
   getProjectEditor: vi.fn(),

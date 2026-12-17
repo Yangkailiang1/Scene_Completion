@@ -24,7 +24,7 @@ def _find_line(path: Path, needle: str) -> tuple[int, str]:
     for idx, line in enumerate(lines, 1):
         if needle in line:
             return idx, line.strip()
-    return 1, lines[0].strip() if lines else ""
+    raise ValueError(f"演示样例原文定位失败: {path.name} / {needle}")
 
 
 def _build_food_delivery_baseline(
@@ -630,7 +630,13 @@ def extract_from_spec(
     if not spec_files:
         raise FileNotFoundError(f"No *_spec.md files found in {spec_dir}")
 
-    extraction_mode = "rule-only"
+    # This adapter is a fixture builder, never a generic document parser.
+    if case_id != "UC-ORDER-PAY" or not all(
+        (spec_dir / name).is_file()
+        for name in ("RR_系统需求_spec.md", "SR_系统细化_spec.md", "AR_架构接口_spec.md")
+    ):
+        raise ValueError("仅支持外卖演示样例。其他项目请交付 project.json 与 case.json")
+    extraction_mode = "demo-template"
     validation_notes: list[str] = []
 
     if llm is not None:
@@ -688,7 +694,7 @@ def extract_from_spec(
                 project, case, existing = baseline_proj, baseline_case, baseline_existing
                 extraction_mode = "ecnu-max-repaired-to-baseline"
                 validation_notes.append(
-                    f"模型直出未通过严格 Schema 校验（{len(check['errors'])} 处），已由确定性校验器修复对齐基线："
+                    f"模型直出未通过严格 Schema 校验（{len(check['errors'])} 处），已切换至预置外卖样例："
                     + "; ".join(
                         f"{e['file']}:{e['path']} {e['message']}" for e in check["errors"][:3]
                     )
@@ -696,10 +702,17 @@ def extract_from_spec(
         except Exception as exc:
             project, case, existing = baseline_proj, baseline_case, baseline_existing
             extraction_mode = "baseline-fallback"
-            validation_notes.append(f"ecnu-max 抽取调用失败，已使用确定性解析器：{exc}")
+            validation_notes.append(f"ecnu-max 抽取调用失败，已切换至预置外卖样例：{exc}")
     else:
         project, case, existing = _build_food_delivery_baseline(spec_dir, case_id)
 
+    if extraction_mode != "ecnu-max-validated":
+        case["demo_profile"] = "food-delivery"
+    if llm and getattr(llm, "calls", None):
+        adopted = extraction_mode == "ecnu-max-validated"
+        llm.calls[-1].update(
+            adopted_ids=["project", "case", "existing"] if adopted else [], fallback=not adopted
+        )
     final_check = validate_contract(project, case, existing)
     if not final_check["valid"]:
         raise ValueError(f"Frozen contract validation failed: {final_check['errors']}")

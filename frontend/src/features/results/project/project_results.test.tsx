@@ -4,7 +4,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ResultsView } from "../ResultsView";
 import { ScopeMetrics } from "./ScopeMetrics";
 
-const ssd = vi.hoisted(() => ({ getSsdResultIndex: vi.fn() }));
+const ssd = vi.hoisted(() => ({
+  getRrSingleIndex: async () => ({ available: false }),
+  getSsdResultIndex: vi.fn(),
+}));
 const projectApi = vi.hoisted(() => ({
   getProjectResultIndex: vi.fn(),
   getProjectEditor: vi.fn(),

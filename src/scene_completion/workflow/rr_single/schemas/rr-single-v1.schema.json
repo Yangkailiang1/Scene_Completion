@@ -315,7 +315,7 @@
     "project": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "kind", "project_id", "name", "participants", "sources"],
+      "required": ["version", "kind", "project_id", "participants", "sources"],
       "properties": {
         "version": { "const": "rr-single-v1" },
         "kind": { "const": "project" },
@@ -342,6 +342,7 @@
       "additionalProperties": false,
       "required": ["version", "kind", "project_id", "case_id", "name", "steps", "sources"],
       "properties": {
+        "demo_profile": { "const": "food-delivery" },
         "version": { "const": "rr-single-v1" },
         "kind": { "const": "case" },
         "project_id": { "$ref": "#/definitions/Id" },

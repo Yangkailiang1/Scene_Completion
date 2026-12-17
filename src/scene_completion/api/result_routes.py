@@ -44,11 +44,16 @@ def register(app, service):
             "generated": "06-generated.json",
             "diff": "07-diff.json",
             "run_meta": "run-meta.json",
+            "trace": "trace.json",
         }
         payload = {"version": "rr-single-v1", "case_id": case_id}
         for key, fname in files.items():
             fpath = rr_dir / fname
             payload[key] = read_json(fpath) if fpath.exists() else None
+        if not payload["trace"] and payload["case"] and payload["project"]:
+            from scene_completion.workflow.rr_single.trace import build_trace
+
+            payload["trace"] = build_trace(payload, historical=True)
         return JSONResponse(payload)
 
     @app.get("/api/projects/{rid}/results/{case_id}/editor")

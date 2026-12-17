@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,12 @@ from scene_completion.application.project_service import Workbench
 from scene_completion.application.ssd_revision_service import publish as publish_case
 from scene_completion.domain.concern_registry import default_registry
 from scene_completion.infrastructure.storage import fingerprint, write_json
-from scene_completion.workflow.rr_single.stages import CONCERN_LABELS
+from scene_completion.workflow.rr_single.stages import (
+    CONCERN_LABELS,
+    canonical_json_bytes,
+    sha256_bytes,
+)
+from scene_completion.workflow.rr_single.trace import build_trace
 
 
 def _id(prefix: str, value: Any) -> str:
@@ -38,7 +44,8 @@ def _to_refs(source_ids: list[str], smap: dict[str, dict[str, Any]]) -> list[dic
             continue
         seen.add(sid)
         s = smap[sid]
-        line_start = s.get("line_start") or 1
+        loc = re.match(r"L(\d+)", s.get("location", ""))
+        line_start = s.get("line_start") or (int(loc[1]) if loc else 1)
         line_end = s.get("line_end") or line_start
         refs.append(
             {
@@ -252,7 +259,7 @@ def build_ssd_bundle(
         anchor = anchor_by_id[sc["anchor_id"]]
         c_objs = [concern_by_id[cid] for cid in sc["concern_ids"]]
         t_objs = [cause_by_id[tid] for tid in sc["cause_ids"]]
-        p_objs = [path_by_id[pid] for pid in sc["path_ids"]]
+        p_objs = {path_by_id[pid]["cause_id"]: path_by_id[pid] for pid in sc["path_ids"]}
         f_sources = [
             sid
             for t in t_objs
@@ -318,7 +325,8 @@ def build_ssd_bundle(
                             "committed_effects_before_failure", []
                         ),
                     }
-                    for t, p in zip(t_objs, p_objs)
+                    for t in t_objs
+                    for p in [p_objs[t["id"]]]
                 ],
                 "generation_origin": sc["derivation_method"],
             }
@@ -414,6 +422,7 @@ def publish_to_workbench(
     run_dir: Path,
     case_id: str,
     model_summary: dict[str, Any],
+    include_existing: bool = True,
 ) -> dict[str, Any]:
     """Create a workbench project containing both full 00->07 rr-single-v1 artifacts and ssd-case-v1 view."""
     input_dir = Path(input_dir)
@@ -421,7 +430,11 @@ def publish_to_workbench(
     project = json.loads((input_dir / "project.json").read_text(encoding="utf-8"))
     case = json.loads((input_dir / "cases" / case_id / "case.json").read_text(encoding="utf-8"))
     ex_path = input_dir / "cases" / case_id / "existing.json"
-    existing = json.loads(ex_path.read_text(encoding="utf-8")) if ex_path.exists() else None
+    existing = (
+        json.loads(ex_path.read_text(encoding="utf-8"))
+        if include_existing and ex_path.exists()
+        else None
+    )
     extract_meta_path = input_dir / "extraction_meta.json"
     extract_meta = (
         json.loads(extract_meta_path.read_text(encoding="utf-8"))
@@ -438,8 +451,41 @@ def publish_to_workbench(
         (run_dir / case_id / "06-generated.json").read_text(encoding="utf-8")
     )
     diff_path = run_dir / case_id / "07-diff.json"
-    diff_doc = json.loads(diff_path.read_text(encoding="utf-8")) if diff_path.exists() else None
+    diff_doc = (
+        json.loads(diff_path.read_text(encoding="utf-8"))
+        if existing and diff_path.exists()
+        else None
+    )
 
+    if diff_doc and (
+        diff_doc["generated_sha256"]
+        != sha256_bytes((run_dir / case_id / "06-generated.json").read_bytes())
+        or diff_doc["existing_sha256"] != sha256_bytes(ex_path.read_bytes())
+    ):
+        raise ValueError("对照与冻结结果不匹配，请重新运行 diff")
+    records = dict(
+        project=project,
+        case=case,
+        facts=facts_doc,
+        anchors=anchors_doc,
+        concerns=concerns_doc,
+        causes=causes_doc,
+        paths=paths_doc,
+    )
+    for k, v in records.items():
+        if generated_doc["snapshot"][k + "_sha256"] != sha256_bytes(canonical_json_bytes(v)):
+            raise ValueError(f"冻结输入或阶段不一致: {k}")
+    trace = build_trace(
+        {
+            **records,
+            "existing": existing,
+            "extraction_meta": extract_meta,
+            "generated": generated_doc,
+            "diff": diff_doc,
+            "run_meta": model_summary,
+        },
+        historical=generated_doc.get("rule_version") != "rr-single-rules-v1.1",
+    )
     spec_docs: list[dict[str, str]] = []
     specs_dir = input_dir / "specs"
     if specs_dir.exists():
@@ -495,12 +541,13 @@ def publish_to_workbench(
         if diff_doc is not None:
             write_json(rr_dir / "07-diff.json", diff_doc)
         write_json(rr_dir / "run-meta.json", model_summary)
+        write_json(rr_dir / "trace.json", trace)
         write_json(
             proj_root / "rr-single" / "index.json",
             {
                 "version": "rr-single-v1",
                 "project_id": project["project_id"],
-                "name": project["name"],
+                "name": project.get("name", project["project_id"]),
                 "cases": [
                     {
                         "case_id": case_id,

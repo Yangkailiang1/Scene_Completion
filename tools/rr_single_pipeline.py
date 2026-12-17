@@ -27,6 +27,7 @@ from scene_completion.workflow.rr_single.stages import (
     stage_generate,
     stage_paths,
 )
+from scene_completion.workflow.rr_single.trace import build_trace
 from scene_completion.workflow.rr_single.validate import validate_input_dir
 
 
@@ -66,7 +67,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 
 def cmd_single_stage(args: argparse.Namespace) -> int:
-    check = validate_input_dir(args.input_dir, args.case)
+    check = validate_input_dir(args.input_dir, args.case, include_existing=args.command == "diff")
     if not check["valid"]:
         _print(
             {"command": args.command, "error": "input validation failed", "errors": check["errors"]}
@@ -137,6 +138,30 @@ def cmd_single_stage(args: argparse.Namespace) -> int:
         raise ValueError(f"Unknown stage {stage}")
 
     _write_json(target, doc)
+    if stage == "generate":
+        (case_out / "07-diff.json").unlink(missing_ok=True)
+    if stage == "diff":
+        meta_path = case_out / "run-meta.json"
+        meta = _load_json(meta_path) if meta_path.exists() else {}
+        calls = [c for c in meta.get("calls", []) if not c["stage"].startswith("07-")]
+        meta_file = args.input_dir / "extraction_meta.json"
+        trace = build_trace(
+            dict(
+                project=project,
+                case=case,
+                existing=existing,
+                extraction_meta=_load_json(meta_file) if meta_file.exists() else {},
+                generated=generated,
+                diff=doc,
+                run_meta={"calls": calls + (llm.calls if llm else [])},
+                **{
+                    key: _load_json(case_out / f"{i:02}-{key}.json")
+                    for i, key in enumerate(["facts", "anchors", "concerns", "causes", "paths"], 1)
+                },
+            )
+        )
+        _write_json(case_out / "trace.json", trace)
+        _write_json(meta_path, trace["usage"])
     _print(
         {
             "command": stage,
@@ -149,7 +174,7 @@ def cmd_single_stage(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    check = validate_input_dir(args.input_dir, args.case)
+    check = validate_input_dir(args.input_dir, args.case, include_existing=args.command == "diff")
     if not check["valid"]:
         _print({"command": "run", "valid": False, "errors": check["errors"]})
         return 2
@@ -182,10 +207,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     gen_path = case_out / "06-generated.json"
     _write_json(gen_path, generated)
+    # A fresh G invalidates the previous comparison, including when E is absent or invalid.
+    (case_out / "07-diff.json").unlink(missing_ok=True)
 
     diff_doc = None
-    if ex_path.exists():
-        existing = _load_json(ex_path)
+    existing = None
+    diff_error = None
+    if not args.g_only and ex_path.exists():
+        try:
+            validation = validate_input_dir(args.input_dir, args.case)
+            if validation["valid"]:
+                existing = _load_json(ex_path)
+            else:
+                diff_error = validation["errors"]
+        except (ValueError, OSError) as exc:
+            diff_error = str(exc)
+    if existing is not None:
         diff_doc = stage_diff(
             generated,
             causes,
@@ -197,51 +234,41 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         _write_json(case_out / "07-diff.json", diff_doc)
 
-    # Combine extraction model stats if present with pipeline run model stats
-    model_summary = (
-        llm.summary()
-        if llm
-        else {
-            "mode": "rule-only",
-            "model_calls": 0,
-            "requested_model": None,
-            "response_models": [],
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0,
-            "calls": [],
-        }
+    meta_path = args.input_dir / "extraction_meta.json"
+    meta = _load_json(meta_path) if meta_path.exists() else {}
+    calls = meta.get("model_summary", {}).get("calls", []) + (llm.calls if llm else [])
+    trace = build_trace(
+        dict(
+            project=project,
+            case=case,
+            existing=existing,
+            extraction_meta=meta,
+            facts=facts,
+            anchors=anchors,
+            concerns=concerns,
+            causes=causes,
+            paths=paths,
+            generated=generated,
+            diff=diff_doc,
+            run_meta={"calls": calls},
+        )
     )
-    ext_meta_path = args.input_dir / "extraction_meta.json"
-    if ext_meta_path.exists():
-        ext_ms = _load_json(ext_meta_path).get("model_summary")
-        if isinstance(ext_ms, dict) and ext_ms.get("calls"):
-            merged_calls = list(ext_ms["calls"]) + list(model_summary["calls"])
-            model_summary = {
-                "mode": "ecnu-max",
-                "model_calls": len(merged_calls),
-                "requested_model": ext_ms.get("requested_model")
-                or model_summary.get("requested_model"),
-                "response_models": sorted(
-                    set(ext_ms.get("response_models", []))
-                    | set(model_summary.get("response_models", []))
-                ),
-                "prompt_tokens": sum(c["prompt_tokens"] for c in merged_calls),
-                "completion_tokens": sum(c["completion_tokens"] for c in merged_calls),
-                "total_tokens": sum(c["total_tokens"] for c in merged_calls),
-                "calls": merged_calls,
-            }
+    model_summary = trace["usage"]
+    if diff_error:
+        model_summary["diff_error"] = diff_error
+    _write_json(case_out / "trace.json", trace)
     _write_json(case_out / "run-meta.json", model_summary)
 
     published = None
     if args.data_dir:
         published = publish_to_workbench(
             data_dir=args.data_dir,
-            project_name=args.name or project["name"],
+            project_name=args.name or project.get("name", project["project_id"]),
             input_dir=args.input_dir,
             run_dir=args.out_dir,
             case_id=args.case,
             model_summary=model_summary,
+            include_existing=diff_doc is not None,
         )
 
     _print(
@@ -276,11 +303,12 @@ def cmd_publish(args: argparse.Namespace) -> int:
     project = _load_json(args.input_dir / "project.json")
     published = publish_to_workbench(
         data_dir=args.data_dir,
-        project_name=args.name or project["name"],
+        project_name=args.name or project.get("name", project["project_id"]),
         input_dir=args.input_dir,
         run_dir=args.out_dir,
         case_id=args.case,
         model_summary=model_summary,
+        include_existing=(args.out_dir / args.case / "07-diff.json").exists(),
     )
     _print({"command": "publish", "project_id": published["id"], "name": published["name"]})
     return 0
@@ -297,7 +325,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_ext = sub.add_parser(
-        "extract-from-spec", help="Extract frozen rr-single-v1 input from 3-layer specs"
+        "extract-from-spec",
+        help="Prepare the food-delivery demo only. For other projects use upstream rr-single-v1 input.",
     )
     p_ext.add_argument("--spec-dir", required=True, type=Path)
     p_ext.add_argument("--case", required=True)
@@ -329,6 +358,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--out-dir", required=True, type=Path)
     p_run.add_argument("--run-id", default=None)
     p_run.add_argument("--data-dir", type=Path, default=None)
+    p_run.add_argument("--g-only", action="store_true", help="Skip reading or comparing E")
     p_run.add_argument("--name", default=None)
     _add_common_llm(p_run)
     p_run.set_defaults(func=cmd_run)

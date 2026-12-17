@@ -7,6 +7,28 @@ vi.mock("./api", () => ({
   getRrSingleCase: vi.fn(async () => ({
     version: "rr-single-v1",
     case_id: "UC-ORDER-PAY",
+    trace: {
+      records: [
+        {
+          record_type: "step",
+          record_id: "S1",
+          method: "input",
+          input_refs: [],
+        },
+        {
+          record_type: "fact",
+          record_id: "F01",
+          method: "rule",
+          input_refs: ["step:S1"],
+        },
+        {
+          record_type: "path",
+          record_id: "P01",
+          method: "mixed",
+          input_refs: ["cause:T01"],
+        },
+      ],
+    },
     run_meta: {
       mode: "ecnu-max",
       requested_model: "ecnu-max",
@@ -73,7 +95,7 @@ vi.mock("./api", () => ({
       ],
       operation_effects: [
         {
-          step_id: "S7",
+          step_id: "S1",
           operation: "更新订单PAID",
           preconditions: [],
           effects: [
@@ -248,16 +270,33 @@ describe("RrPipelineInspector", () => {
     await waitFor(() =>
       expect(screen.getByText(/LOOP-LOCK-STOCK/)).toBeTruthy(),
     );
-    expect(screen.getByText(/ecnu-max \/ deepseek-flash/)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: /05 失败现场与处理/ }));
-    expect(screen.getByText(/外部已扣款不可逆/)).toBeTruthy();
-    expect(screen.getByText(/微信扣款成功/)).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: /07 原文 E 对照/ }));
-    expect(screen.getAllByText(/原文已覆盖/).length).toBeGreaterThanOrEqual(2);
-
-    await user.click(screen.getByRole("button", { name: "原始 JSON" }));
-    expect(screen.getByText(/UTF-8 JSON 数据结构/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /F01.*必填/ }));
+    expect(
+      document
+        .querySelector("[data-record='fact:F01']")
+        ?.getAttribute("aria-current"),
+    ).toBe("true");
+    await user.click(screen.getByRole("button", { name: /00.*输入契约/ }));
+    await user.click(screen.getByRole("button", { name: /更新订单PAID/ }));
+    await user.click(screen.getByRole("button", { name: "JSON" }));
+    const raw = () =>
+      JSON.parse(document.querySelector(".rr-inspect-body pre")!.textContent!);
+    expect(raw().effects[0].description).toBe("更新为PAID");
+    await user.click(screen.getByText("完整阶段"));
+    expect(raw().case.steps[0].operation).toBe("提交购物车订单");
+    expect(raw().existing).toBeUndefined();
+    await user.click(screen.getByText("推导过程"));
+    await user.click(screen.getByRole("button", { name: /05.*后续处理/ }));
+    expect(
+      screen.getAllByText(/外部操作已完成且不可逆/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/微信扣款成功/, { selector: "p" })).toBeTruthy();
+    expect(screen.getAllByText("规则 + LLM")).toHaveLength(2);
+    await user.click(screen.getByText("模型参与依据与采用结果"));
+    expect(screen.getByText("可追溯的输入依据")).toBeTruthy();
+    expect(screen.getByText("经校验后采用的结构化结果")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /07 原文对照/ }));
+    expect(screen.getByRole("button", { name: /已覆盖/ })).toBeTruthy();
   });
 });

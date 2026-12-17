@@ -75,33 +75,60 @@ class EcnuJsonRunner:
             "max_tokens": max_tokens or self.max_tokens,
             "response_format": {"type": "json_object"},
         }
-        response = self.client.post("/chat/completions", body)
-        elapsed_ms = int((time.monotonic() - started) * 1000)
-        message = (response.get("choices") or [{}])[0].get("message") or {}
-        content = message.get("content") or ""
-        parsed = _extract_json_object(content)
-        usage = response.get("usage") or {}
-        self.calls.append(
-            {
-                "stage": stage,
-                "requested_model": self.model_name,
-                "response_model": response.get("model") or self.model_name,
-                "prompt_tokens": int(usage.get("prompt_tokens") or 0),
-                "completion_tokens": int(usage.get("completion_tokens") or 0),
-                "total_tokens": int(usage.get("total_tokens") or 0),
-                "duration_ms": elapsed_ms,
-            }
-        )
-        return parsed
 
-    def summary(self) -> dict[str, Any]:
-        return {
-            "mode": "ecnu-max" if self.calls else "rule-only",
-            "model_calls": len(self.calls),
-            "requested_model": self.model_name if self.calls else None,
-            "response_models": sorted({c["response_model"] for c in self.calls}),
-            "prompt_tokens": sum(c["prompt_tokens"] for c in self.calls),
-            "completion_tokens": sum(c["completion_tokens"] for c in self.calls),
-            "total_tokens": sum(c["total_tokens"] for c in self.calls),
-            "calls": list(self.calls),
+        record = {
+            "id": f"{stage}-{len(self.calls) + 1}",
+            "stage": stage,
+            "requested_model": self.model_name,
+            "response_model": None,
+            "status": "failed",
+            "fallback": True,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
         }
+        self.calls.append(record)
+        try:
+            response = self.client.post("/chat/completions", body)
+            record["response_model"] = response.get("model")
+            usage = response.get("usage") or {}
+            for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                record[key] = int(usage.get(key) or 0)
+            message = (response.get("choices") or [{}])[0].get("message") or {}
+            parsed = _extract_json_object(message.get("content") or "")
+            if not isinstance(parsed, dict):
+                raise ValueError("响应必须是 JSON 对象")
+            record.update(status="success", fallback=False)
+            return parsed
+        except Exception as exc:
+            record["error_type"] = type(exc).__name__
+            raise
+        finally:
+            record["duration_ms"] = int((time.monotonic() - started) * 1000)
+
+    @property
+    def last_call_id(self):
+        return self.calls[-1]["id"] if self.calls else None
+
+    def summary(self):
+        return summarize_calls(self.calls)
+
+
+def summarize_calls(calls):
+    return {
+        "mode": "ecnu-max" if calls else "rule-only",
+        "model_calls": len(calls),
+        "successful": sum(c.get("status", "success") == "success" for c in calls),
+        "failed": sum(c.get("status") == "failed" for c in calls),
+        "fallbacks": sum(bool(c.get("fallback")) for c in calls),
+        "adopted": sum(bool(c.get("adopted_ids")) for c in calls),
+        "requested_model": next(
+            (c.get("requested_model") for c in calls if c.get("requested_model")), None
+        ),
+        "response_models": sorted({c["response_model"] for c in calls if c.get("response_model")}),
+        **{
+            k: sum(c.get(k, 0) for c in calls)
+            for k in ("prompt_tokens", "completion_tokens", "total_tokens")
+        },
+        "calls": list(calls),
+    }

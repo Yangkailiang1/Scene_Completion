@@ -32,7 +32,7 @@ export function ResultsView(props: {
   const [probedProject, setProbedProject] = useState<string | null>(null),
     [source, setSource] = useState("ssd");
   const [scope, setScope] = useState<AnalysisScope | "metrics" | "pipeline">(
-    "interaction",
+    "pipeline",
   );
   const [dirty, setDirty] = useState(false),
     [notice, setNotice] = useState("");
@@ -50,7 +50,11 @@ export function ResultsView(props: {
   );
   useEffect(() => {
     setSource("ssd");
-    setScope("interaction");
+    setScope(
+      props.requestedStepId || props.requestedScope
+        ? "interaction"
+        : "pipeline",
+    );
     setSharedMode(props.requestedScope === "shared_services");
     setJump(null);
     setNotice("");
@@ -205,7 +209,7 @@ export function ResultsView(props: {
         ] as const)
       : hasRrSingle
         ? ([
-            ["pipeline", "全流程推导 (00→07)"],
+            ["pipeline", "全流程推导"],
             ["interaction", "最终结果与时序图"],
           ] as const)
         : ([
@@ -254,9 +258,9 @@ export function ResultsView(props: {
         project={props.project}
         index={rrSingleIndex.index}
         navigation={navigation}
-        onJumpFinalResults={(cid) => {
-          setScope("interaction");
-          setSharedMode(false);
+        key={props.project}
+        initialCase={jump?.caseId || props.requestedCaseId}
+        onCaseChange={(cid) => {
           setJump({ caseId: cid });
         }}
       />

@@ -7,11 +7,12 @@ import json
 import re
 from typing import Any
 
+from scene_completion.workflow.rr_single.food_demo import demo_path
 from scene_completion.workflow.rr_single.llm_helper import EcnuJsonRunner
 
 VERSION = "rr-single-v1"
-RULE_VERSION = "rr-single-rules-v1.0"
-POLICY_VERSION = "rr-single-policy-v1.0"
+RULE_VERSION = "rr-single-rules-v1.1"
+POLICY_VERSION = "rr-single-policy-v1.1"
 
 CONCERN_LABELS = {
     "actor.identity.authentication": "A1 请求方身份 · 认证",
@@ -19,6 +20,7 @@ CONCERN_LABELS = {
     "actor.service.reject": "A2 外部服务响应 · 明确拒绝",
     "actor.service.timeout": "A2 外部服务响应 · 超时无响应",
     "actor.service.response_format": "A2 外部服务响应 · 响应格式异常",
+    "data.syntax.validation": "D 消息数据 · 参数校验",
     "data.syntax.required": "D 消息数据 · 必填完整性",
     "data.syntax.type": "D 消息数据 · 数据类型",
     "data.syntax.range": "D 消息数据 · 数值范围",
@@ -56,7 +58,7 @@ def sha256_bytes(data: bytes) -> str:
 def _norm_text(text: str | None) -> str:
     if not text:
         return ""
-    return re.sub(r"[\s，。；、：:;,.\-—（）()]+", "", text).lower()
+    return " ".join(text.split()).rstrip("。")
 
 
 def _parse_constraint_string(text: str) -> tuple[str, Any]:
@@ -100,15 +102,12 @@ def _step_index(case: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[s
 def _primary_external_request(
     case: dict[str, Any], part_by_id: dict[str, dict[str, Any]]
 ) -> str | None:
-    for step in case["steps"]:
-        if step["kind"] == "interaction" and step["direction"] == "request":
-            sender = part_by_id.get(step["sender"], {})
-            if sender.get("kind") == "external_actor":
-                return step["id"]
-    for step in case["steps"]:
-        if step["kind"] == "interaction" and step["direction"] == "request":
-            return step["id"]
-    return None
+    requests = [
+        s["id"]
+        for s in case["steps"]
+        if s.get("direction") == "request" and part_by_id[s["receiver"]]["kind"] == "system"
+    ]
+    return requests[0] if len(requests) == 1 else None
 
 
 def _find_validation_action(
@@ -184,6 +183,8 @@ def stage_facts(
             "method": method,
             "source_ids": list(dict.fromkeys(source_ids)),
         }
+        if method == "model":
+            fact["model_call_id"] = getattr(llm, "last_call_id", None)
         if meta:
             fact["meta"] = meta
         facts.append(fact)
@@ -214,9 +215,13 @@ def stage_facts(
         if step["direction"] == "return" and sender_kind == "external_service":
             for fld in step["data"]:
                 f_sources = fld.get("source_ids") or step["source_ids"]
-                if fld.get("role") == "external_status" or any(
-                    "FAILED" in c or "REJECT" in c for c in fld.get("constraints", [])
-                ):
+                terms = " ".join(fld.get("constraints", []))
+                rejected = re.findall(
+                    r"\b(?:FAIL(?:ED|URE)?|REJECT(?:ED)?|DENIED|DECLINED|ERROR)\b|拒绝|失败",
+                    terms,
+                    re.I,
+                )
+                if rejected:
                     add_fact(
                         step_id=step["id"],
                         request_id=step["parent_id"],
@@ -225,15 +230,29 @@ def stage_facts(
                         kind="external_result",
                         predicate=f"{part_by_id[step['sender']]['name']} 返回状态 {fld['name']} 可为失败/拒绝",
                         operator="status_failed",
-                        value="FAILED",
+                        value=" / ".join(dict.fromkeys(rejected)),
                         origin="explicit",
                         method="rule",
                         source_ids=f_sources,
                         meta={"constraints": fld.get("constraints", [])},
                     )
+                elif re.search(r"格式|schema|JSON|解析", terms, re.I):
+                    add_fact(
+                        step_id=step["id"],
+                        request_id=step["parent_id"],
+                        subject=part_by_id[step["sender"]]["name"],
+                        field_id=fld["id"],
+                        kind="external_result",
+                        predicate=f"{fld['name']} 要求 {terms}",
+                        operator="format",
+                        value=terms,
+                        origin="explicit",
+                        method="rule",
+                        source_ids=f_sources,
+                    )
             continue
 
-        if step["direction"] == "request" and sender_kind == "external_actor":
+        if step["direction"] == "request" and receiver_kind == "system":
             for fld in step["data"]:
                 f_sources = fld.get("source_ids") or step["source_ids"]
                 val_step = _find_validation_action(case, step["id"], fld["id"]) or step["id"]
@@ -298,6 +317,28 @@ def stage_facts(
                         method="rule",
                         source_ids=f_sources,
                     )
+
+    # A validation step is evidence for a failure branch even when no individual
+    # field constraints are known. Do not invent fields or individual rules.
+    for st in case["steps"]:
+        if st["kind"] != "action" or not re.search(
+            r"(校验|检查|验证).*(参数|输入|请求数据)", st["operation"]
+        ):
+            continue
+        if not any(f["step_id"] == st["id"] and f["kind"] == "input" for f in facts):
+            add_fact(
+                step_id=st["id"],
+                request_id=st.get("request_id") or primary_req,
+                subject="输入参数",
+                field_id=None,
+                kind="input",
+                predicate=st["operation"],
+                operator="validation",
+                value=True,
+                origin="explicit",
+                method="rule",
+                source_ids=st["source_ids"],
+            )
 
     # 2. Extract controls (loop / scheduled)
     for ctrl in case.get("controls", []):
@@ -400,7 +441,46 @@ def stage_facts(
     ] + list(case.get("context", []))
 
     unstructured_rules: list[dict[str, Any]] = []
+    # Explicit positive gates in the current case or specifically referenced shared context.
     for ctx in context_snippets:
+        text = ctx["text"]
+        gate = re.search(
+            r"(?:仅(?:当|在)?|只有)(?:[\u4e00-\u9fff ]*?[（(])?([A-Z][A-Z0-9_]+)[）)]?(?:状态|时|的.*?)?(?:才)?(?:允许|可|能)(.+?)[。；，,]?$",
+            text,
+        )
+        if gate:
+            state, verb = gate.groups()
+            targets = [
+                st
+                for st in case["steps"]
+                if (
+                    st["id"] == ctx.get("step_id")
+                    if ctx.get("step_id")
+                    else st["kind"] == "action"
+                    and verb in st["operation"]
+                    and re.search("检查|校验|验证", st["operation"])
+                )
+            ]
+            if not targets and primary_req and verb in case["name"]:
+                targets = [step_by_id[primary_req]]
+            if len(targets) == 1:
+                target = targets[0]
+                add_fact(
+                    step_id=target["id"],
+                    request_id=target.get("request_id")
+                    or target.get("parent_id")
+                    or (target["id"] if target.get("direction") == "request" else primary_req),
+                    subject=verb + "对象",
+                    field_id=None,
+                    kind="op_state",
+                    predicate=text,
+                    operator="equals",
+                    value=state,
+                    origin="explicit",
+                    method="rule",
+                    source_ids=ctx["source_ids"],
+                )
+                continue
         sid = ctx.get("step_id") or primary_req or case["steps"][0]["id"]
         req_id = step_by_id[sid].get("request_id") if sid in step_by_id else primary_req
         req_id = req_id or primary_req
@@ -421,12 +501,20 @@ def stage_facts(
         else:
             unstructured_rules.append(ctx)
 
+    if llm is None:
+        pending.extend(
+            {
+                "id": "P-CTX-" + u["id"],
+                "stage": "facts",
+                "ref_ids": [u["id"]],
+                "reason": "正向片段尚未结构化，需核对适用条件",
+            }
+            for u in unstructured_rules
+        )
     # 6. Optional ecnu-max semantic enrichment for unstructured positive rules ONLY
     if llm is not None and unstructured_rules:
         valid_step_ids = set(step_by_id.keys())
-        valid_source_ids = {s["id"] for s in project["sources"]} | {
-            s["id"] for s in case["sources"]
-        }
+        valid_source_ids = {sid for u in unstructured_rules for sid in u["source_ids"]}
         allowed_kinds = {"input", "op_precondition", "op_state", "handling", "external_timeout"}
         sys_prompt = (
             "你是 RR 系统需求正向事实抽取助手。只从提供的正向规则短片段中补充规则引擎尚未结构化的正向事实。"
@@ -453,7 +541,16 @@ def stage_facts(
                 pred = str(item.get("predicate") or "").strip()
                 if not pred:
                     continue
-                req_id = step_by_id[sid].get("request_id") or primary_req
+                st = step_by_id[sid]
+                req_id = (
+                    st["id"]
+                    if st.get("direction") == "request"
+                    else st.get("request_id") or st.get("parent_id") or primary_req
+                )
+                if item.get("field_id") and not any(
+                    f["id"] == item["field_id"] for f in step_by_id.get(req_id, {}).get("data", [])
+                ):
+                    continue
                 add_fact(
                     step_id=sid,
                     request_id=req_id,
@@ -604,7 +701,11 @@ def stage_anchors(
 
         # Case 3: Internal action / request check failure -> derived_return reversing external actor request
         req_step = step_by_id.get(req_id) if req_id else None
-        if not req_step or req_step["kind"] != "interaction":
+        if (
+            not req_step
+            or req_step.get("direction") != "request"
+            or part_by_id[req_step["receiver"]]["kind"] != "system"
+        ):
             pending.append(
                 {
                     "id": f"P-ANCHOR-{fact['id']}",
@@ -705,20 +806,18 @@ def _concern_key_for_fact(case: dict[str, Any], fact: dict[str, Any]) -> str | N
     if kind == "permission":
         return "actor.identity.permission"
     if kind == "external_result":
-        return "actor.service.reject"
+        return "actor.service.response_format" if op == "format" else "actor.service.reject"
     if kind == "external_timeout":
         return "actor.service.timeout"
     if kind == "input":
+        if op == "validation":
+            return "data.syntax.validation"
         if op in ("required", "non_empty"):
             return "data.syntax.required"
         if op == "type":
             return "data.syntax.type"
         if op in ("range", "gte"):
-            if (
-                "总价" in fact["predicate"]
-                or "满减" in fact["predicate"]
-                or "跨字段" in fact["predicate"]
-            ):
+            if "跨字段" in fact["predicate"] or re.search(r"使用.+时", fact["predicate"]):
                 return "data.semantic.cross_field"
             return "data.syntax.range"
         if op == "length_range":
@@ -915,7 +1014,7 @@ def stage_causes(
                 add_cause(
                     concern=concern,
                     fact_ids=all_fids,
-                    condition=f"循环中项失败：前序商品（如第 1 项）已锁库存后，第 k 项触发 {pred_summary}",
+                    condition=f"循环中项失败：前序项已执行后，第 k 项触发 {pred_summary}",
                     origin="derived",
                     variant="loop_middle_item",
                 )
@@ -951,15 +1050,29 @@ def stage_causes(
                 add_cause(
                     concern=concern,
                     fact_ids=[fact["id"]],
-                    condition=f"{subj} 返回失败状态（payStatus=FAILED，如余额不足或支付被拒绝）",
+                    condition=f"{subj} 明确拒绝（{fact['field_id']}={val}）",
                     origin=fact["origin"],
+                )
+            elif ckey == "actor.service.response_format":
+                add_cause(
+                    concern=concern,
+                    fact_ids=[fact["id"]],
+                    condition=f"{subj} 返回的 {fact['field_id']} 无法按 {val} 解析",
+                    origin="derived",
                 )
             elif ckey == "actor.service.timeout":
                 add_cause(
                     concern=concern,
                     fact_ids=[fact["id"]],
-                    condition=f"调用 {subj} 超过 {val} 秒未返回响应（支付结果未知）",
+                    condition=f"调用 {subj} 超过 {val} 秒未返回响应（结果未知）",
                     origin=fact["origin"],
+                )
+            elif ckey == "data.syntax.validation":
+                add_cause(
+                    concern=concern,
+                    fact_ids=[fact["id"]],
+                    condition="输入参数未通过校验（具体字段规则未声明）",
+                    origin="derived",
                 )
             elif ckey == "data.syntax.required":
                 add_cause(
@@ -1059,11 +1172,13 @@ def _compute_failure_snapshot(
     fail_order = step_order.get(fail_step, 999)
     all_effects = _ordered_effects(case)
 
-    # If an external service explicitly rejected the request at return step S6,
-    # its paired request S5 did NOT succeed, so exclude S5's external effect.
+    # A rejected or unparseable result cannot confirm the paired external effect.
     excluded_steps: set[str] = set()
     fail_step_obj = step_by_id.get(fail_step, {})
-    if cause["concern_key"] == "actor.service.reject" and fail_step_obj.get("parent_id"):
+    if cause["concern_key"] in (
+        "actor.service.reject",
+        "actor.service.response_format",
+    ) and fail_step_obj.get("parent_id"):
         excluded_steps.add(fail_step_obj["parent_id"])
 
     committed = [
@@ -1111,6 +1226,8 @@ def _match_explicit_handling(
     handling_facts = [f for f in facts_doc["facts"] if f["kind"] == "handling"]
     ckey = cause["concern_key"]
     for hf in handling_facts:
+        if hf["step_id"] != cause["phase_step_id"]:
+            continue
         text = hf["predicate"]
         if ckey == "actor.identity.authentication" and "认证" in text:
             return hf
@@ -1132,170 +1249,77 @@ def _default_path_for_cause(
 ) -> dict[str, Any]:
     ckey = cause["concern_key"]
 
-    if explicit_hf is not None:
-        sids = explicit_hf["source_ids"]
-        if ckey == "actor.identity.authentication":
-            return {
-                "response": _field("提示登录状态失效或未登录", "explicit", sids, None),
-                "flow": _field("中止下单流程，引导顾客重新登录", "explicit", sids, None),
-                "state": _field("无库存锁定，无订单创建", "explicit", sids, None),
-                "recovery": _field("重新登录后再次提交订单", "explicit", sids, None),
-                "status": "ready",
-            }
-        return {
-            "response": _field("提示具体前置校验失败原因", "explicit", sids, None),
-            "flow": _field("中止本次下单，返回订单确认页", "explicit", sids, None),
-            "state": _field("不锁定库存、不核销优惠券、不创建订单", "explicit", sids, None),
-            "recovery": _field("顾客修改订单信息或更换优惠券后重新提交", "explicit", sids, None),
-            "status": "ready",
+    if explicit_hf is not None and impact == "clean":
+        clauses = re.split(r"[，；。]", explicit_hf["predicate"].split("：")[-1])
+        buckets = {k: [] for k in ("response", "flow", "state", "recovery")}
+        for part in filter(None, clauses):
+            if re.fullmatch(r"在.*(?:失败|不通过)时", part):
+                continue
+            if "提示" in part or "报错" in part:
+                key = "response"
+            elif re.search("引导|重试|重新|修改", part):
+                key = "recovery"
+            elif re.search("状态|保留|不锁|不创建|回滚", part):
+                key = "state"
+            else:
+                key = "flow"
+            buckets[key].append(part)
+        result = {
+            k: _field("，".join(v), "explicit", explicit_hf["source_ids"], None) if v else None
+            for k, v in buckets.items()
         }
-
-    # Algorithmically grounded default policies based strictly on failure_impact_level
+        if not result["flow"]:
+            result["flow"] = _field("停止当前操作", "default_policy", [], "stop-on-rejection")
+        return {**result, "status": "ready" if result["response"] else "pending"}
+    if (
+        case.get("demo_profile") == "food-delivery"
+        and case["project_id"] == "FOOD-DELIVERY"
+        and case["case_id"] == "UC-ORDER-PAY"
+    ):
+        return demo_path(case, cause, committed, impact)
     if impact == "external_irreversible":
-        return {
-            "response": _field(
-                "提示支付结果同步中/系统处理异常，切勿重复支付",
-                "default_policy",
-                [],
-                "rr-policy-external-irreversible-v1",
-            ),
-            "flow": _field(
-                "中止正常成功返回，转入异步对账补偿任务",
-                "default_policy",
-                [],
-                "rr-policy-external-irreversible-v1",
-            ),
-            "state": _field(
-                "外部微信支付已扣款（不可回滚），本地订单标记为 PAYMENT_SYNC_PENDING",
-                "default_policy",
-                [],
-                "rr-policy-external-irreversible-v1",
-            ),
-            "recovery": _field(
-                "禁止重复扣款；通过异步对账补偿或人工介入核对流水号并补更新为 PAID",
-                "default_policy",
-                [],
-                "rr-policy-external-irreversible-v1",
-            ),
-            "status": "ready",
-        }
-
-    if ckey == "operation.exec.batch_item_failure":
-        loop_ctrl = _loop_for_step(case, cause["phase_step_id"])
-        atomic = loop_ctrl.get("atomic", True) if loop_ctrl else True
-        if cause.get("variant") == "loop_first_item":
-            state_txt = "尚无已锁库存，不创建订单"
-        elif atomic:
-            state_txt = "释放前序已锁定商品库存，整单不核销优惠券、不创建订单"
-        else:
-            state_txt = "前序已成功项状态待确认，后续项不再执行"
-        return {
-            "response": _field(
-                "提示具体缺货或已下架商品名称", "default_policy", [], "rr-policy-loop-sequential-v1"
-            ),
-            "flow": _field(
-                "中止后续商品锁库存，返回购物车页面",
-                "default_policy",
-                [],
-                "rr-policy-loop-sequential-v1",
-            ),
-            "state": _field(state_txt, "default_policy", [], "rr-policy-loop-sequential-v1"),
-            "recovery": _field(
-                "顾客调整购物车商品后重新提交订单",
-                "default_policy",
-                [],
-                "rr-policy-loop-sequential-v1",
-            ),
-            "status": "ready",
-        }
-
-    if impact == "local_rollbackable":
-        return {
-            "response": _field(
-                "提示系统下单繁忙/内部处理失败", "default_policy", [], "rr-policy-local-rollback-v1"
-            ),
-            "flow": _field(
-                "中止下单流程，不发起外部微信支付",
-                "default_policy",
-                [],
-                "rr-policy-local-rollback-v1",
-            ),
-            "state": _field(
-                "本地事务回滚并释放已锁定库存，优惠券保持 UNUSED",
-                "default_policy",
-                [],
-                "rr-policy-local-rollback-v1",
-            ),
-            "recovery": _field(
-                "顾客可直接重试提交订单", "default_policy", [], "rr-policy-local-rollback-v1"
-            ),
-            "status": "ready",
-        }
-
-    if ckey == "actor.service.reject":
-        return {
-            "response": _field(
-                "提示微信支付失败及具体失败原因",
-                "default_policy",
-                [],
-                "rr-policy-external-payment-reject-v1",
-            ),
-            "flow": _field(
-                "停止进入已支付流程，停留在待支付订单页",
-                "default_policy",
-                [],
-                "rr-policy-external-payment-reject-v1",
-            ),
-            "state": _field(
-                "订单保持 UNPAID 状态，已锁库存与已核销优惠券随待支付单保留（待确认超时释放规则）",
-                "default_policy",
-                [],
-                "rr-policy-external-payment-reject-v1",
-            ),
-            "recovery": _field(
-                "顾客可在有效期内重新发起支付或取消订单",
-                "default_policy",
-                [],
-                "rr-policy-external-payment-reject-v1",
-            ),
-            "status": "ready",
-        }
-
-    if ckey == "actor.service.timeout":
-        return {
-            "response": _field(
-                "提示微信支付响应超时，正在确认支付结果",
-                "default_policy",
-                [],
-                "rr-policy-external-timeout-v1",
-            ),
-            "flow": _field(
-                "停止即时返回成功，等待异步查单/回调确认结果",
-                "default_policy",
-                [],
-                "rr-policy-external-timeout-v1",
-            ),
-            "state": _field(
-                "订单暂保持 UNPAID（支付结果未知），不立即重复发起扣款",
-                "default_policy",
-                [],
-                "rr-policy-external-timeout-v1",
-            ),
-            "recovery": _field(
-                "系统异步查询微信支付结果；确认未扣款后再允许顾客重试支付",
-                "default_policy",
-                [],
-                "rr-policy-external-timeout-v1",
-            ),
-            "status": "ready",
-        }
-
+        values = (
+            "提示操作部分完成",
+            "停止后续步骤",
+            "外部操作已提交，后续处理失败",
+            "禁止重复执行，核对结果后补偿或人工处理",
+        )
+    elif ckey.startswith("actor.service."):
+        unknown = ckey != "actor.service.reject"
+        values = (
+            "提示外部服务结果待确认" if unknown else "提示外部服务拒绝请求",
+            "停止依赖成功结果的步骤",
+            "外部结果未知" if unknown else None,
+            "核实外部结果，避免重复执行" if unknown else None,
+        )
+    elif ckey.startswith("data."):
+        values = ("提示参数校验失败", "停止当前操作", None, "返回输入步骤，允许修正后提交")
+    elif ckey.startswith("operation.pre."):
+        values = (
+            "提示当前状态不允许操作" if ckey.endswith("state") else "提示操作前置条件不满足",
+            "拒绝执行当前操作",
+            None,
+            None,
+        )
+    elif ckey.startswith("actor.identity."):
+        values = ("提示身份校验失败", "拒绝本次请求", None, "核对身份后重新提交")
+    else:
+        values = ("提示操作未完成", "停止当前操作", None, "核实已执行步骤后处理")
+    policy = "rr-default-" + ckey
+    result = {
+        k: _field(v, "default_policy", [], policy) if v else None
+        for k, v in zip(("response", "flow", "state", "recovery"), values)
+    }
+    if committed and impact != "external_irreversible":
+        result["state"] = _field(
+            "失败前已执行：" + "、".join(e["description"] for e in committed) + "。后续状态待确认",
+            "default_policy",
+            [],
+            policy,
+        )
     return {
-        "response": _field("提示请求处理失败", "default_policy", [], "rr-policy-generic-v1"),
-        "flow": _field("中止当前业务操作", "default_policy", [], "rr-policy-generic-v1"),
-        "state": _field("保持系统原有业务状态不变", "default_policy", [], "rr-policy-generic-v1"),
-        "recovery": _field("修正条件后重试", "default_policy", [], "rr-policy-generic-v1"),
-        "status": "ready",
+        **result,
+        "status": "ready" if not committed or impact == "external_irreversible" else "pending",
     }
 
 
@@ -1304,10 +1328,11 @@ def _violates_irreversible_safety(path_obj: dict[str, Any]) -> bool:
         str((path_obj.get(k) or {}).get("value") or "")
         for k in ("response", "flow", "state", "recovery")
     )
-    if "重新支付" in combined or "重新发起支付" in combined or "重新扣款" in combined:
-        if "禁止" not in combined and "切勿" not in combined and "不可" not in combined:
-            return True
-    return False
+    return any(
+        re.search(r"回滚(?:外部|扣款|已提交)|(?:重新|再次|重复)(?:发起)?(?:支付|扣款|执行)", clause)
+        and not re.search(r"禁止|避免|切勿|不得|不(?:可|能|再)|不要", clause)
+        for clause in re.split(r"[，；,。; \n]", combined)
+    )
 
 
 def stage_paths(
@@ -1330,6 +1355,8 @@ def stage_paths(
         committed, impact = _compute_failure_snapshot(case, cause)
         snapshots[cause["id"]] = (committed, impact)
         explicit_hf = _match_explicit_handling(facts_doc, cause)
+        if impact != "clean":
+            explicit_hf = None
         base = _default_path_for_cause(case, cause, committed, impact, explicit_hf)
         rec = {
             "id": f"P{len(paths) + 1:02d}",
@@ -1362,7 +1389,7 @@ def stage_paths(
                         for e in committed
                     ],
                     "safety_constraint": (
-                        "严禁建议本地回滚或让用户重新扣款/重新支付；必须提示禁止重复扣款并转入异步对账补偿或人工处理"
+                        "禁止回滚或重复执行已提交的外部操作，核对结果后补偿或人工处理"
                         if impact == "external_irreversible"
                         else "须如实处理 committed_effects_before_failure 中已提交的效果"
                     ),
@@ -1375,7 +1402,7 @@ def stage_paths(
             "你是 RR 系统级异常处理推导助手。根据每个触发原因、失败步骤及该步骤之前已经提交的效果（committed_effects_before_failure），"
             "推导清晰、准确的系统级后续处理四要素（response、flow、state、recovery）。"
             "特别注意：1) 同一 failure_impact_level 与处理等价的原因应保持一致表述便于归并；"
-            "2) 当 failure_impact_level 为 external_irreversible 时，绝对禁止建议回滚外部扣款或让用户重新支付，必须走异步对账补偿/人工处理；"
+            "2) 当 failure_impact_level 为 external_irreversible 时，禁止建议回滚外部效果或重复执行，需核对并补偿或人工处理；"
             '3) 返回严格 JSON：{"paths":[{"path_id":"P01","response":"...","flow":"...","state":"...","recovery":"..."}]}'
         )
         payload = {
@@ -1386,7 +1413,7 @@ def stage_paths(
         }
         try:
             resp = llm.ask_json("05-paths-handling", sys_prompt, payload, max_tokens=4096)
-            by_pid = {p["id"]: p for p in paths}
+            by_pid = {p["id"]: p for p in paths if p["derivation_method"] != "rule_explicit"}
             for item in resp.get("paths") or []:
                 if not isinstance(item, dict):
                     continue
@@ -1409,8 +1436,19 @@ def stage_paths(
                         "模型建议违反外部不可逆安全约束，已回退至确定性安全策略"
                     )
                     continue
+                if any(
+                    re.search(r"支付|扣款|订单|优惠券", v["value"]) for v in proposed.values()
+                ) and not re.search(
+                    r"支付|扣款|订单|优惠券|payment",
+                    json.dumps([case, project["participants"]], ensure_ascii=False),
+                    re.I,
+                ):
+                    target["safety_override"] = "模型引入未声明的业务，采用原有规则"
+                    continue
                 target.update(proposed)
+                target["status"] = "ready"
                 target["derivation_method"] = "ecnu-max"
+                target["model_call_id"] = getattr(llm, "last_call_id", None)
         except Exception as exc:
             pending.append(
                 {
@@ -1435,23 +1473,30 @@ def stage_paths(
 # ---------------------------------------------------------------------------
 # Stage 06: Scenario Aggregation & SHA-256 Freeze (100% Pure Algorithm)
 # ---------------------------------------------------------------------------
-def _scenario_title(anchor: dict[str, Any], concerns: list[dict[str, Any]], impact: str) -> str:
+def _scenario_title(anchor, concerns, impact, participants):
     keys = {c["key"] for c in concerns}
-    if keys == {"actor.identity.authentication"}:
-        return "顾客身份认证失败，中止下单并引导登录"
     if impact == "external_irreversible":
-        return "外部扣款成功后本地状态更新失败（禁止重复扣款，转入对账补偿）"
+        return "外部操作已完成，后续处理失败"
     if "operation.exec.batch_item_failure" in keys:
-        return "购物车批量锁库存中途失败，释放已锁库存并返回修改"
-    if keys == {"actor.service.reject"}:
-        return "外部微信支付返回失败，保留待支付订单支持重试"
-    if keys == {"actor.service.timeout"}:
-        return "外部微信支付调用超时，暂保待支付状态并异步确认结果"
-    if "operation.exec.internal_failure" in keys:
-        return "本地建单与核销事务执行失败，回滚并释放库存"
-    if any(k.startswith("data.") or k.startswith("operation.pre.") for k in keys):
-        return "下单前置数据与优惠券资格校验失败，拦截下单并返回修改"
-    return f"{anchor['operation']} 异常场景"
+        return "批次首项执行失败" if impact == "clean" else "批次中途执行失败"
+    if any(k.startswith("data.") for k in keys):
+        return (
+            "输入与资格校验失败"
+            if any(k.startswith("operation.") for k in keys)
+            else "输入数据校验失败"
+        )
+    if len(keys) == 1:
+        key = concerns[0]["key"]
+        sender = participants.get(anchor["sender"], anchor["sender"])
+        return {
+            "actor.service.timeout": f"{sender}响应超时",
+            "actor.service.reject": f"{sender}拒绝请求",
+            "actor.service.response_format": f"{sender}响应解析失败",
+            "operation.exec.internal_failure": "操作执行失败",
+            "operation.pre.state": "当前状态不允许执行操作",
+            "actor.identity.authentication": "身份认证失败",
+        }.get(key, concerns[0]["label"].split(" · ")[-1] + "异常")
+    return anchor["operation"] + "失败"
 
 
 def stage_generate(
@@ -1483,18 +1528,19 @@ def stage_generate(
             )
             continue
         # Group strictly by (anchor_id, failure_impact_level, normalized 4-tuple handling)
-        # Note: for loop first-item vs middle-item, keep in same scenario if anchor & impact family match
         gkey = (
             path["anchor_id"],
             path["failure_impact_level"],
             _norm_text((path.get("response") or {}).get("value")),
             _norm_text((path.get("flow") or {}).get("value")),
+            _norm_text((path.get("state") or {}).get("value")),
             _norm_text((path.get("recovery") or {}).get("value")),
         )
-        # Keep external_irreversible strictly isolated from any other group
+        # Isolate different effects even when their messages are identical.
         groups.setdefault(gkey, []).append(path)
 
     scenarios: list[dict[str, Any]] = []
+    participants = {p["id"]: p["name"] for p in project["participants"]}
     for g_paths in groups.values():
         first = g_paths[0]
         anchor = anchor_by_id[first["anchor_id"]]
@@ -1518,10 +1564,14 @@ def stage_generate(
         )
 
         expected_parts = [
-            f"响应：{(first.get('response') or {}).get('value', '')}",
-            f"流程：{(first.get('flow') or {}).get('value', '')}",
-            f"状态：{(first.get('state') or {}).get('value', '')}",
-            f"恢复：{(first.get('recovery') or {}).get('value', '')}",
+            label + "：" + first[k]["value"]
+            for k, label in (
+                ("response", "响应"),
+                ("flow", "流程"),
+                ("state", "状态"),
+                ("recovery", "恢复"),
+            )
+            if first.get(k)
         ]
         scenarios.append(
             {
@@ -1530,13 +1580,13 @@ def stage_generate(
                 "phase_step_id": anchor["phase_step_id"],
                 "level": level,
                 "failure_impact_level": impact,
-                "title": _scenario_title(anchor, c_objs, impact),
+                "title": _scenario_title(anchor, c_objs, impact, participants),
                 "concern_ids": concern_ids,
                 "cause_ids": cause_ids,
                 "path_ids": path_ids,
                 "expected": "；".join(expected_parts),
                 "handling_origin": (first.get("response") or {}).get("origin", "default_policy"),
-                "derivation_method": first.get("derivation_method", "rule_default_policy"),
+                "derivation_method": "rule_group",
             }
         )
 
@@ -1575,27 +1625,34 @@ def _deterministic_e_match(cause: dict[str, Any], exc: dict[str, Any]) -> tuple[
     if not same_step:
         return None, ""
 
-    # Token/auth missing
-    if ("authToken" in c_text or "登录凭证" in c_text) and "缺失" in c_text:
-        if ("authToken" in e_text or "登录" in e_text) and (
-            "未携带" in e_text or "缺失" in e_text or "未登录" in e_text
-        ):
-            return "covered", "同步骤认证凭证缺失规则直接对齐"
-    # Address missing
-    if ("addressId" in c_text or "收货地址" in c_text) and ("缺失" in c_text or "为空" in c_text):
-        if ("addressId" in e_text or "收货地址" in e_text) and (
-            "未填写" in e_text or "为空" in e_text or "缺失" in e_text
-        ):
-            return "covered", "同步骤收货地址必填校验直接对齐"
-    # WeChatPay FAILED
-    if cause["concern_key"] == "actor.service.reject":
+    if _norm_text(c_text) == _norm_text(exc["condition"]):
+        return "covered", "同一阶段的触发条件一致"
+    field = re.search(r"（([^（）]+)）缺失", c_text)
+    if (
+        field
+        and (field[1] in e_text or c_text.split("（")[0] in e_text)
+        and re.search("为空|缺失|未填写|未提供", e_text)
+    ):
+        return "covered", "同一阶段、同一字段缺失"
+    if cause["concern_key"] == "operation.pre.state" and "状态不等于" in c_text:
+        state = c_text.split("状态不等于 ")[-1].split("（")[0]
         if (
-            "FAILED" in e_text
-            or "余额不足" in e_text
-            or "支付失败" in e_text
-            or "支付被拒绝" in e_text
+            "非" + state in e_text
+            or "不等于 " + state in e_text
+            or ("DRAFT" == state and "不是草稿" in e_text)
         ):
-            return "covered", "同步骤外部支付明确失败分支直接对齐"
+            return "partial", "同一状态限制，后续处理需核对"
+    if (
+        cause["concern_key"] == "actor.identity.authentication"
+        and "缺失" in c_text
+        and c_text.split()[0] in e_text
+        and re.search("未携带|缺失|未登录", e_text)
+    ):
+        return "covered", "同一认证字段缺失"
+    if cause["concern_key"] == "actor.service.reject" and any(
+        term in e_text for term in re.findall(r"[\w.]+=[\w.]+", c_text)
+    ):
+        return "covered", "同一外部响应字段和失败值"
     return None, ""
 
 
@@ -1624,9 +1681,12 @@ def stage_diff(
             cause = cause_by_id[cid]
             hit_e: list[str] = []
             reasons: list[str] = []
+            matched_status = "covered"
             for exc in exceptions:
                 status, reason = _deterministic_e_match(cause, exc)
-                if status == "covered":
+                if status in ("covered", "partial"):
+                    if status == "partial" or not exc.get("expected"):
+                        matched_status = "partial"
                     hit_e.append(exc["id"])
                     reasons.append(reason)
             if hit_e:
@@ -1636,7 +1696,7 @@ def stage_diff(
                         "scenario_id": sc["id"],
                         "cause_id": cid,
                         "exception_ids": hit_e,
-                        "status": "covered",
+                        "status": matched_status,
                         "method": "rule",
                         "reason": "；".join(reasons),
                     }
@@ -1680,27 +1740,37 @@ def stage_diff(
     if llm is not None and ambiguous:
         sys_prompt = (
             "你是 RR 需求异常对照审查助手。判断每条本方法生成的触发原因（g_condition）是否已被候选原文异常（candidate_exceptions）明确覆盖。"
-            "严格标准：只有当原文异常明确覆盖同一具体触发原因时才判 covered；仅同步骤但具体失败原因不同（例如 E 只写了地址为空，G 是数量超范围或优惠券过期；E 只写了 Token 缺失，G 是 Token 过期；E 只写了支付 FAILED，G 是支付超时）必须判 new_candidate！"
+            "严格标准：只有当原文异常明确覆盖同一具体触发原因时才判 covered；仅同步骤但具体失败原因不同必须判 new_candidate！"
             '返回严格 JSON：{"decisions":[{"cause_id":"T01","status":"covered|partial|new_candidate","exception_ids":[],"reason":"..."}]}'
         )
         try:
             resp = llm.ask_json(
                 "07-diff-semantic", sys_prompt, {"pairs": ambiguous}, max_tokens=2048
             )
-            item_by_cid = {it["cause_id"]: it for it in items}
+            eligible = {
+                a["cause_id"]: {e["id"] for e in a["candidate_exceptions"]} for a in ambiguous
+            }
+            item_by_cid = {it["cause_id"]: it for it in items if it["cause_id"] in eligible}
             for dec in resp.get("decisions") or []:
                 if not isinstance(dec, dict):
                     continue
                 cid = dec.get("cause_id")
                 st = dec.get("status")
-                eids = [e for e in (dec.get("exception_ids") or []) if e in exc_by_id]
+                eids = [
+                    e
+                    for e in (dec.get("exception_ids") or [])
+                    if e in exc_by_id and e in eligible.get(cid, set())
+                ]
                 if cid not in item_by_cid or st not in ("covered", "partial", "new_candidate"):
                     continue
                 if st in ("covered", "partial") and not eids:
                     continue
+                if st == "new_candidate" and (eids or not existing_doc.get("complete")):
+                    continue
                 item_by_cid[cid]["status"] = st
                 item_by_cid[cid]["exception_ids"] = eids
                 item_by_cid[cid]["method"] = "ecnu-max"
+                item_by_cid[cid]["model_call_id"] = getattr(llm, "last_call_id", None)
                 item_by_cid[cid]["reason"] = str(dec.get("reason") or item_by_cid[cid]["reason"])
                 matched_e_ids.update(eids)
         except Exception as exc:
