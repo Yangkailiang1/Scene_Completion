@@ -1,0 +1,379 @@
+{
+  "resource": "Order",
+  "use_case": "用户购买商品",
+  "use_case_id": "UC-006",
+  "operations": {
+    "SysOP_UC-006_SC_MAIN": {
+      "ID": "SysOP_UC-006_SC_MAIN",
+      "scenario_kind": "main",
+      "sourceChunking": "UC-006_RR",
+      "sourceSD": "用户购买商品_SC_MAIN",
+      "source_key": "UC-006::SC_MAIN",
+      "sourceSSD": "SSD_UC-006_SC_MAIN",
+      "system_event": [
+        {
+          "id": "S1",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 21,
+              "end_line": 21,
+              "quote": "S1. （API-RR-06-01）顾客向 MiniMallPlatform 提交购买需求，body.intent 为“我想买两件蓝色 M 码的 T 恤”。"
+            }
+          ],
+          "sender": "U",
+          "receiver": "SYS",
+          "message": "提交购买需求",
+          "data_ref": [
+            {
+              "entity": "PurchaseIntent",
+              "fields": [
+                "body.intent"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "request",
+          "api_id": "API-RR-06-01",
+          "role": "trigger"
+        },
+        {
+          "id": "S7",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 27,
+              "end_line": 27,
+              "quote": "S7. （API-RR-06-03）顾客向 MiniMallPlatform 确认购买，提交报价编号、购买数量、地址编号和支付方式。商城校验后按确认的报价创建待支付订单。"
+            }
+          ],
+          "sender": "U",
+          "receiver": "SYS",
+          "message": "确认购买",
+          "data_ref": [
+            {
+              "entity": "PurchaseOrder",
+              "fields": [
+                "body.quoteId",
+                "body.quantity",
+                "body.addressId",
+                "body.paymentMethod"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "request",
+          "api_id": "API-RR-06-03",
+          "role": "trigger"
+        }
+      ],
+      "interaction": [
+        {
+          "id": "S2",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 22,
+              "end_line": 22,
+              "quote": "S2. （API-RR-06-02）MiniMallPlatform 向外部 LLM 发送购买需求文本和目标 JSON 格式，请求解析购买意图。"
+            }
+          ],
+          "sender": "SYS",
+          "receiver": "LLM",
+          "message": "请求解析意图",
+          "data_ref": [
+            {
+              "entity": "PurchaseIntent",
+              "fields": [
+                "body.intent",
+                "body.responseSchema"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "request",
+          "api_id": "API-RR-06-02"
+        },
+        {
+          "id": "S3",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 23,
+              "end_line": 23,
+              "quote": "S3. （API-RR-06-02）外部 LLM 向 MiniMallPlatform 返回 JSON，必填字段为商品名称、颜色、尺码、数量。商品名称、颜色、尺码为字符串，数量为整数。本例为 T 恤、蓝色、M、2。"
+            }
+          ],
+          "sender": "LLM",
+          "receiver": "SYS",
+          "message": "返回解析结果",
+          "data_ref": [
+            {
+              "entity": "PurchaseIntent",
+              "fields": [
+                "response.productName",
+                "response.color",
+                "response.size",
+                "response.quantity"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "return",
+          "api_id": "API-RR-06-02",
+          "parent_id": "S2"
+        },
+        {
+          "id": "S4",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 24,
+              "end_line": 24,
+              "quote": "S4. （API-RR-06-05）MiniMallPlatform 向外部商品数据库查询符合商品名称、颜色、尺码的商品及可用库存。"
+            }
+          ],
+          "sender": "SYS",
+          "receiver": "DB",
+          "message": "查询商品",
+          "data_ref": [
+            {
+              "entity": "Product",
+              "fields": [
+                "query.productName",
+                "query.color",
+                "query.size"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "request",
+          "api_id": "API-RR-06-05"
+        },
+        {
+          "id": "S5",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 25,
+              "end_line": 25,
+              "quote": "S5. （API-RR-06-05）外部商品数据库向 MiniMallPlatform 返回商品名称、颜色、尺码、SKU、单价和可用库存。本例单价 99 元，库存 8 件。"
+            }
+          ],
+          "sender": "DB",
+          "receiver": "SYS",
+          "message": "返回商品信息",
+          "data_ref": [
+            {
+              "entity": "Product",
+              "fields": [
+                "response.productName",
+                "response.color",
+                "response.size",
+                "response.sku",
+                "response.unitPrice",
+                "response.availableStock"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "return",
+          "api_id": "API-RR-06-05",
+          "parent_id": "S4"
+        },
+        {
+          "id": "S8",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 28,
+              "end_line": 28,
+              "quote": "S8. （API-RR-06-04）MiniMallPlatform 向第三方支付系统提交订单编号、应付金额和支付方式，发起支付。"
+            }
+          ],
+          "sender": "SYS",
+          "receiver": "PAY",
+          "message": "发起支付",
+          "data_ref": [
+            {
+              "entity": "Payment",
+              "fields": [
+                "request.orderId",
+                "request.amount",
+                "request.paymentMethod"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "request",
+          "api_id": "API-RR-06-04"
+        },
+        {
+          "id": "S9",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 29,
+              "end_line": 29,
+              "quote": "S9. （API-RR-06-04）第三方支付系统向 MiniMallPlatform 返回订单编号、支付流水号和支付状态。支付状态 SUCCESS 表示成功，FAILED 表示失败，失败原因可为余额不足或支付被拒绝。"
+            }
+          ],
+          "sender": "PAY",
+          "receiver": "SYS",
+          "message": "返回支付结果",
+          "data_ref": [
+            {
+              "entity": "Payment",
+              "fields": [
+                "response.orderId",
+                "response.paymentTransactionId",
+                "response.paymentStatus",
+                "response.failureReason"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "return",
+          "api_id": "API-RR-06-04",
+          "parent_id": "S8"
+        }
+      ],
+      "action": [],
+      "system_response": [
+        {
+          "id": "S6",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 26,
+              "end_line": 26,
+              "quote": "S6. （API-RR-06-01）MiniMallPlatform 向顾客展示订单摘要，包含报价编号、商品名称、颜色、尺码、SKU、数量、单价及应付金额。本例共 2 件，应付 198 元。"
+            }
+          ],
+          "sender": "SYS",
+          "receiver": "U",
+          "message": "展示订单摘要",
+          "data_ref": [
+            {
+              "entity": "PurchaseQuote",
+              "fields": [
+                "response.quoteId",
+                "response.productName",
+                "response.color",
+                "response.size",
+                "response.sku",
+                "response.quantity",
+                "response.unitPrice",
+                "response.amount"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "return",
+          "api_id": "API-RR-06-01",
+          "parent_id": "S1"
+        },
+        {
+          "id": "S10",
+          "source_refs": [
+            {
+              "document": "spec",
+              "start_line": 30,
+              "end_line": 30,
+              "quote": "S10. （API-RR-06-03）MiniMallPlatform 向顾客返回购买结果，包含订单编号、订单状态和支付结果。"
+            }
+          ],
+          "sender": "SYS",
+          "receiver": "U",
+          "message": "返回购买结果",
+          "data_ref": [
+            {
+              "entity": "PurchaseOrder",
+              "fields": [
+                "response.orderId",
+                "response.orderStatus",
+                "response.paymentStatus"
+              ],
+              "operation": "carry"
+            }
+          ],
+          "direction": "return",
+          "api_id": "API-RR-06-03",
+          "parent_id": "S7"
+        }
+      ],
+      "Order": [
+        {
+          "kind": "interaction",
+          "ref": "S2"
+        },
+        {
+          "kind": "interaction",
+          "ref": "S3"
+        },
+        {
+          "kind": "interaction",
+          "ref": "S4"
+        },
+        {
+          "kind": "interaction",
+          "ref": "S5"
+        },
+        {
+          "kind": "response",
+          "ref": "S6"
+        },
+        {
+          "kind": "interaction",
+          "ref": "S8"
+        },
+        {
+          "kind": "interaction",
+          "ref": "S9"
+        },
+        {
+          "kind": "response",
+          "ref": "S10"
+        }
+      ],
+      "participant": {
+        "U": {
+          "name": "顾客",
+          "kind": "external",
+          "element_type": "human"
+        },
+        "SYS": {
+          "name": "MiniMallPlatform",
+          "kind": "system",
+          "element_type": "service"
+        },
+        "LLM": {
+          "name": "外部 LLM",
+          "kind": "external",
+          "element_type": "service",
+          "technology": "llm"
+        },
+        "DB": {
+          "name": "外部商品数据库",
+          "kind": "external",
+          "element_type": "service",
+          "technology": "database"
+        },
+        "PAY": {
+          "name": "第三方支付系统",
+          "kind": "external",
+          "element_type": "service",
+          "technology": "payment"
+        }
+      },
+      "source_steps": [
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S8",
+        "S9"
+      ]
+    }
+  }
+}

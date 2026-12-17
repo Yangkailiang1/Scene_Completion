@@ -18,7 +18,7 @@ def publish(root, input_dir, case_ids, name, *, generation_only=False):
     results = [run(input_dir, case_id, generation_only=generation_only) for case_id in case_ids]
 
     def initialize(project):
-        write_json(project / "run" / "registry_override.json", registry())
+        write_json(project / "run" / "registry_override.json", registry(results))
         write_json(
             project / "rr-boundary" / "results.json",
             {"version": "rr-boundary-project-v1", "cases": results},

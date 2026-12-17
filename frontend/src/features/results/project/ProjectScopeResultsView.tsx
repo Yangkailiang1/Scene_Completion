@@ -487,8 +487,8 @@ export function ProjectScopeResultsView({
       aria-busy={busy}
       className="management-view results-view ssd-results ssd-result-edit-lock"
     >
-      {navigation}
       <div className="results-compact-controls">
+        {navigation}
         {sourceControl}
         <select
           aria-label="当前范围视图"

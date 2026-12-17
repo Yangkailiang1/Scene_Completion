@@ -57,7 +57,21 @@ def requirements(root, case_id):
     return title, sections, routes, main
 
 
-def interactions(root, case_id, title, routes, main):
+def _party(people, key):
+    person = people[key]
+    party = {
+        "id": key,
+        "name": person["name"],
+        "type": "human" if person.get("element_type") == "human" else "service",
+        "external": person["kind"] == "external",
+    }
+    if person.get("technology"):
+        party["technology"] = person["technology"]
+    return party
+
+
+def sequence(root, case_id, title, routes, main):
+    """Collect verified boundary messages once, in the SSD's declared order."""
     matched = []
     for operation in sorted((root / "行为模型").rglob("SysOperation.json")):
         # The directory is presentation; the input's ID identifies its SSD.
@@ -76,20 +90,22 @@ def interactions(root, case_id, title, routes, main):
             continue
         people = scenario["participant"]
         by_id = {row["id"]: row for row in scenario["interaction"]}
+        if len(by_id) != len(scenario["interaction"]):
+            raise ValueError("RR 主场景的交互 ID 重复")
+        pending = {}
         for item in scenario["Order"]:
             if item["kind"] != "interaction":
                 continue
             row = by_id[item["ref"]]
             sender, receiver = people[row["sender"]], people[row["receiver"]]
             api_id = row.get("api_id")
-            if (
-                row.get("direction") != "request"
-                or sender.get("kind") != "external"
-                or sender.get("element_type") != "human"
-                or receiver.get("kind") != "system"
-                or api_id not in routes
-            ):
+            if {sender.get("kind"), receiver.get("kind")} != {"external", "system"}:
                 continue
+            if api_id not in routes:
+                continue
+            direction = row["direction"]
+            if direction not in {"request", "return"} or row["id"] in result:
+                raise ValueError(f"RR 交互方向无效或步骤重复 {row['id']}")
             evidence = [
                 ref
                 for source in row.get("source_refs", [])
@@ -97,26 +113,59 @@ def interactions(root, case_id, title, routes, main):
                 and (ref := main.get(source.get("start_line")))
                 and source.get("quote", "").strip() == ref["quote"].strip()
                 and re.split(r"[/\\]", source.get("document", ""))[-1] in {"spec", ref["source_id"]}
-                and _mentions(ref["quote"], api_id)
+                and (direction == "return" or _mentions(ref["quote"], api_id))
                 and all(person["name"] in ref["quote"] for person in (sender, receiver))
             ]
             if not evidence:
-                continue
-            entry = {
+                raise ValueError(f"RR 交互 {row['id']} 缺少有效的主成功场景原文")
+            parent = None
+            if direction == "request":
+                pending[row["id"]] = (api_id, row["sender"], row["receiver"])
+            else:
+                # Never guess between simultaneous calls to the same endpoint.
+                candidates = [
+                    key
+                    for key, call in pending.items()
+                    if call == (api_id, row["receiver"], row["sender"])
+                    and (not row.get("parent_id") or key == row["parent_id"])
+                ]
+                if len(candidates) != 1:
+                    raise ValueError(f"RR 返回 {row['id']} 无法唯一对应前序请求")
+                parent = candidates[0]
+                del pending[parent]
+            result[row["id"]] = {
                 "id": row["id"],
-                "sender": sender["name"],
-                "receiver": receiver["name"],
+                "sender": _party(people, row["sender"]),
+                "receiver": _party(people, row["receiver"]),
+                "direction": direction,
+                "parent_id": parent,
+                "message": row["message"],
                 "route": routes[api_id],
                 "api_id": api_id,
-                "fields": sorted({f for data in row.get("data_ref", []) for f in data["fields"]}),
+                "fields": list(
+                    dict.fromkeys(f for data in row.get("data_ref", []) for f in data["fields"])
+                ),
                 "source_refs": evidence,
             }
-            if entry["id"] in result and entry != result[entry["id"]]:
-                raise ValueError("RR 交互标识重复且证据冲突")
-            result[entry["id"]] = entry
     if not result:
-        raise ValueError("缺少可核对 RR 主流原文的人类 Actor → 系统请求交互")
+        raise ValueError("缺少可核对 RR 主流原文的外部 Actor 与系统交互")
     return list(result.values())
+
+
+def inputs(steps):
+    """Keep the original human-input contract separate from service traffic."""
+    return [
+        {
+            **{key: row[key] for key in ("id", "route", "api_id", "source_refs")},
+            "sender": row["sender"]["name"],
+            "receiver": row["receiver"]["name"],
+            "fields": sorted(row["fields"]),
+        }
+        for row in steps
+        if row["direction"] == "request"
+        and row["sender"]["external"]
+        and row["sender"]["type"] == "human"
+    ]
 
 
 def tests(root, title):

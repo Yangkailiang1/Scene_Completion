@@ -10,6 +10,7 @@ import { SsdResultsView } from "./SsdResultsView";
 import { invalidateResults } from "../shared/resultRequests";
 import { SsdSourceDialog } from "./SsdSourceDialog";
 import { LocateObservation } from "./LocateObservation";
+import { SequenceDiagram } from "./SequenceDiagram";
 import { ResultsView } from "../ResultsView";
 import { type Bundle } from "./types";
 
@@ -114,6 +115,158 @@ const metrics = {
     status: "适用",
   },
 };
+
+test("draws the complete RR purchase sequence and links G-only sender findings to steps", () => {
+  const names = ["顾客", "商城", "外部LLM", "外部数据库", "支付系统"];
+  const ids = ["customer", "shop", "llm", "db", "payment"];
+  const endpoints = [
+    [0, 1],
+    [1, 2],
+    [2, 1],
+    [1, 3],
+    [3, 1],
+    [1, 0],
+    [0, 1],
+    [1, 4],
+    [4, 1],
+    [1, 0],
+  ];
+  const operations = [
+    "提交购买需求",
+    "请求解析意图",
+    "返回解析结果",
+    "查询商品",
+    "返回商品信息",
+    "展示订单摘要",
+    "确认购买",
+    "发起支付",
+    "返回支付结果",
+    "返回购买结果",
+  ];
+  const steps = endpoints.map(([from, to], index) => ({
+    ...structuredClone(fixture().steps[0]),
+    id: `purchase-${index + 1}`,
+    order: index + 1,
+    layer: "RR",
+    direction: [3, 5, 6, 9, 10].includes(index + 1) ? "return" : "request",
+    sender: {
+      id: ids[from],
+      name: names[from],
+      type: from === 0 ? "human" : "service",
+      external: from !== 1,
+    },
+    receiver: {
+      id: ids[to],
+      name: names[to],
+      type: to === 0 ? "human" : "service",
+      external: to !== 1,
+    },
+    operation: {
+      name: operations[index],
+      kinds: [],
+      reason: "按购买链路执行",
+    },
+    data: [
+      {
+        id: `payload-${index}`,
+        name: `purchaseData${index + 1}`,
+        location: "body",
+        type: "object",
+        required: true,
+        constraints: [],
+        source_refs: [],
+      },
+    ],
+    source_refs: [{ ...ref, quote: `依据步骤 ${index + 1}` }],
+  }));
+  const scenarios = [1, 3, 5, 7, 9].map((stepNumber, index) => ({
+    id: `g-scene-${index + 1}`,
+    step_id: `purchase-${stepNumber}`,
+    target: [3, 5, 9].includes(stepNumber) ? "sender" : "data",
+    condition: `场景 ${index + 1} 异常`,
+    expected: `场景 ${index + 1} 的预期处理`,
+    status: "active",
+    source_refs: [],
+  }));
+  const onSelectStep = vi.fn();
+  render(
+    <SequenceDiagram
+      steps={steps}
+      selectedStepId="purchase-1"
+      onSelectStep={onSelectStep}
+      channels={{
+        E: { concerns: [], scenarios: [] },
+        G: {
+          concerns: [
+            {
+              id: "g-return-focus",
+              step_id: "purchase-3",
+              target: "sender",
+              condition: "外部返回方",
+              status: "active",
+              source_refs: [],
+            },
+          ],
+          scenarios,
+        },
+        GT: { concerns: [], scenarios: [] },
+      }}
+    />,
+  );
+
+  const diagram = screen.getByRole("region", { name: "RR 交互时序图" });
+  for (const name of names)
+    expect(within(diagram).getAllByText(name).length).toBeGreaterThan(0);
+  for (const operation of operations)
+    expect(within(diagram).getByText(new RegExp(operation))).toBeTruthy();
+  for (const stepNumber of [1, 3, 5, 7, 9]) {
+    const scenarioNumber = [1, 3, 5, 7, 9].indexOf(stepNumber) + 1;
+    expect(
+      within(diagram).getByText(`场景 ${scenarioNumber} 异常`),
+    ).toBeTruthy();
+  }
+  const returnMessage = within(diagram).getByRole("button", {
+    name: /时序图消息步骤3 外部LLM 到 商城/,
+  });
+  expect(returnMessage.className).toContain("is-return");
+  expect(returnMessage.className).toContain("is-reverse");
+  expect((returnMessage as HTMLButtonElement).style.gridColumn).toBe("2 / 4");
+  expect(within(returnMessage).getByText("关注点 1")).toBeTruthy();
+  expect(within(returnMessage).getByText("场景 1")).toBeTruthy();
+  expect(within(diagram).getAllByText("场景 0")[0].className).toContain(
+    "ssd-sequence-count-muted",
+  );
+  expect(within(diagram).queryByText(/\[E\]|\[GT\]/)).toBeNull();
+  const databaseMessage = within(diagram).getByRole("button", {
+    name: /时序图消息步骤5 外部数据库 到 商城/,
+  });
+  expect((databaseMessage as HTMLButtonElement).style.gridColumn).toBe("2 / 5");
+  fireEvent.click(databaseMessage);
+  expect(onSelectStep).toHaveBeenCalledWith("purchase-5");
+  expect(screen.queryByRole("region", { name: "RR 交互时序图" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /展开时序图/ }));
+  expect(screen.getByRole("region", { name: "RR 交互时序图" })).toBeTruthy();
+});
+
+test("shows the sequence overview only for RR boundary cases with RR steps", async () => {
+  mockApi();
+  const standard = render(<SsdResultsView project="P1" initialIndex={index} />);
+  await screen.findByLabelText("编辑 E e1");
+  expect(screen.queryByRole("region", { name: "RR 交互时序图" })).toBeNull();
+  standard.unmount();
+  invalidateResults();
+
+  const rrBundle = fixture();
+  rrBundle.analysis_profile = "rr-boundary-v1";
+  mockApi((path) =>
+    path.endsWith("ssd-results") ? index : response(rrBundle),
+  );
+  render(<SsdResultsView project="P1" initialIndex={index} />);
+  expect(
+    await screen.findByRole("region", { name: "RR 交互时序图" }),
+  ).toBeTruthy();
+});
+
 const index = {
   version: "ssd-case-v1",
   cases: [{ id: "C1", name: "查询商品", revision: 1, pending_count: 1 }],

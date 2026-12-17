@@ -24,6 +24,7 @@ import { getSsdEditor, getSsdResultIndex, saveSsdRevision } from "./api";
 import { MatchEditor, ObservationEditor, StepEditor } from "./SsdEditors";
 import { LocateObservation, locateObservation } from "./LocateObservation";
 import { SsdSourceDialog } from "./SsdSourceDialog";
+import { SequenceDiagram } from "./SequenceDiagram";
 import {
   copy,
   uid,
@@ -117,6 +118,7 @@ export function SsdResultsView({
     canUndo,
   } = useResultDraft<Bundle>();
   const saving = useRef(false);
+  const stepBody = useRef<HTMLDivElement>(null);
   const [version, setVersion] = useState("current");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -891,7 +893,7 @@ export function SsdResultsView({
       aria-busy={busy}
       className="management-view results-view ssd-results ssd-result-edit-lock"
     >
-      {scopeNavigation || (
+      {!scopeNavigation && (
         <div
           className="results-area-nav view-segments"
           role="tablist"
@@ -917,7 +919,7 @@ export function SsdResultsView({
         </div>
       )}
       <div className="results-compact-controls" aria-label="结果快捷控制">
-        {resultSourceControl}
+        {scopeNavigation}
         {resultArea === "case" && (
           <select
             aria-label="结果用例"
@@ -949,15 +951,18 @@ export function SsdResultsView({
             )}
           </select>
         )}
-        <span className="results-compact-description">
+        <span
+          className="results-compact-description"
+          title="外部服务在调用处查看，项目合并计数"
+        >
           {readonly
             ? "历史快照 · 只读"
             : dirty
-              ? "当前修订 · 有未保存修改"
-              : "当前修订结果"}{" "}
-          · {index.cases.length} 个用例 · 外部服务在调用处查看，项目合并计数
+              ? "有未保存修改"
+              : `${index.cases.length} 个用例`}
           {completeness && !completeness.complete ? " · 部分内容待确认" : ""}
         </span>
+        {resultSourceControl}
         <button
           onClick={toggleControls}
           aria-expanded={!controlsCollapsed}
@@ -1091,6 +1096,29 @@ export function SsdResultsView({
           </button>
         </div>
       )}
+      {resultArea === "case" &&
+        caseMode === "steps" &&
+        draft?.analysis_profile === "rr-boundary-v1" &&
+        draft.steps.some((step) => step.layer === "RR") && (
+          <SequenceDiagram
+            key={draft.case.id}
+            steps={draft.steps.filter((step) => step.layer === "RR")}
+            channels={draft.channels}
+            selectedStepId={stepId}
+            onSelectStep={(id) => {
+              selectStep(id);
+              requestAnimationFrame(() => {
+                const body = stepBody.current;
+                body
+                  ?.querySelector<HTMLElement>(".results-step-list .active")
+                  ?.scrollIntoView?.({ block: "nearest" });
+                const reading =
+                  body?.querySelector<HTMLElement>(".results-reading");
+                if (reading) reading.scrollTop = 0;
+              });
+            }}
+          />
+        )}
       {resultArea === "global" ? (
         <section
           className="result-metrics ssd-metrics-view"
@@ -1240,7 +1268,7 @@ export function SsdResultsView({
           )}
         </section>
       ) : (
-        <div className="results-step-body">
+        <div className="results-step-body" ref={stepBody}>
           <aside className="results-step-list" aria-label="结果交互步骤">
             {draft.steps.map((step) => (
               <button
@@ -1385,19 +1413,26 @@ export function SsdResultsView({
                         ? "返回"
                         : "请求"}
                     {activeStep.parent_id
-                      ? " · 展开自 " + activeStep.parent_id
+                      ? (draft.analysis_profile === "rr-boundary-v1"
+                          ? " · 对应请求 "
+                          : " · 展开自 ") + activeStep.parent_id
                       : ""}
                   </span>
                 </div>
-                <details className="ssd-step-context">
+                <details
+                  className="ssd-step-context"
+                  open={draft.analysis_profile === "rr-boundary-v1"}
+                >
                   <summary title={activeStep.operation.name}>
                     交互四元组（展开查看／编辑） · {activeStep.sender.name} →{" "}
                     {activeStep.receiver.name} ·{" "}
-                    {activeStep.operation.kinds.join("/") ||
-                      (entityOnly &&
-                      activeStep.operation.kinds_source !== "pending"
-                        ? "无 CRUD"
-                        : "CRUD待确定")}
+                    {draft.analysis_profile === "rr-boundary-v1"
+                      ? activeStep.operation.name
+                      : activeStep.operation.kinds.join("/") ||
+                        (entityOnly &&
+                        activeStep.operation.kinds_source !== "pending"
+                          ? "无 CRUD"
+                          : "CRUD待确定")}
                   </summary>
                   <div className="interaction-four">
                     <div>

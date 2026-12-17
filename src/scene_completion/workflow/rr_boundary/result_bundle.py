@@ -8,7 +8,7 @@ from pathlib import Path
 from scene_completion.domain.concern_registry import default_registry
 from scene_completion.domain.ssd.matching import PAIRS
 from scene_completion.infrastructure.storage import fingerprint
-from scene_completion.workflow.rr_boundary import rules, sources
+from scene_completion.workflow.rr_boundary import rules
 from scene_completion.workflow.rr_boundary.pilot import scenario_key
 
 KEYS = rules.CONCERN_KEYS
@@ -26,6 +26,15 @@ RULES = {
     "legality": "合法性",
     "unique": "唯一性",
     "immutable": "不可修改",
+    "stock_limit": "库存上限",
+    "invalid_json": "JSON 格式",
+    "missing_field": "响应完整性",
+    "wrong_type": "响应字段类型",
+    "payment_failed": "支付状态",
+    "insufficient_funds": "余额不足",
+    "payment_declined": "支付被拒绝",
+    "unreachable": "连接不可达",
+    "access_failed": "访问失败",
     "unavailable": "数据库不可用",
     "update_failed": "数据库更新失败",
     "write_failed": "数据库写入失败",
@@ -36,7 +45,9 @@ def _id(prefix, value):
     return prefix + "-" + fingerprint(value)[:20]
 
 
-def registry():
+def registry(results=()):
+    services = {s["sender"].get("technology") for result in results for s in result["sequence"]}
+    optional = {rules.LLM: "llm", "支付结果有效性": "payment"}
     value = default_registry()
     for definition in value["definitions"].values():
         definition["enabled"] = False
@@ -45,13 +56,13 @@ def registry():
             **deepcopy(value["definitions"]["service.base.request_data"]),
             "key": key,
             "label": label,
-            "enabled": label in KEYS,
+            "enabled": label in KEYS and (label not in optional or optional[label] in services),
             "scenario_family_only": label in rules.SCENARIO_KEYS,
             "parents": [],
             "scope": "interaction",
             "layer": "base",
             "group": "business_attribute",
-            "description": "RR 系统请求交互上的" + label,
+            "description": "RR 系统边界交互上的" + label,
         }
     value["hash"] = fingerprint({k: v for k, v in value.items() if k != "hash"})
     return value
@@ -87,104 +98,42 @@ def _rule(cause):
     )
 
 
-def _steps(root, result):
-    # Reuse the pilot's exact case/authority checks, then include the matched
-    # public responses in their original SSD Order.
-    case_id, title = result["case"]["id"], result["case"]["name"]
-    _, _, routes, main = sources.requirements(root, case_id)
-    requests = {row["id"]: row for row in result["interactions"]}
-    matches = [
-        path.with_name("SSD.json")
-        for path in (root / "行为模型").rglob("SysOperation.json")
-        if json.loads(path.read_text(encoding="utf-8-sig")).get("use_case_id") == case_id
-        and path.with_name("SSD.json").exists()
-    ]
-    if len(matches) != 1:
-        raise ValueError("RR 用例 SSD 必须唯一")
-    ssd = json.loads(matches[0].read_text(encoding="utf-8-sig"))
-    if ssd["use_case"] != title:
-        raise ValueError("RR 用例名称不一致")
-    steps = []
-    for scene in ssd["scenarios"].values():
-        if scene.get("scenario_kind") != "main":
-            continue
-        definitions = {row["id"]: row for row in scene["interaction"]}
-        for item in scene["Order"]:
-            if item["kind"] != "interaction":
-                continue
-            row = definitions[item["ref"]]
-            request = requests.get(row["id"])
-            parent = next(
-                (
-                    step
-                    for step in reversed(steps)
-                    if step["direction"] == "request"
-                    and step["api_id"] == row.get("api_id")
-                    and step["sender"]["id"] == row["receiver"]
-                    and step["receiver"]["id"] == row["sender"]
-                ),
-                None,
-            )
-            if not request and (row.get("direction") != "return" or parent is None):
-                continue
-            refs = [
-                ref
-                for raw in row.get("source_refs", [])
-                if raw.get("start_line") == raw.get("end_line")
-                and (ref := main.get(raw.get("start_line")))
-                and raw.get("quote", "").strip() == ref["quote"].strip()
-                and raw.get("document") in {"spec", ref["source_id"]}
-            ]
-            if not refs:
-                raise ValueError("RR 交互缺少有效的主流原文依据")
-            people = scene["participant"]
-
-            def party(key):
-                person = people[key]
-                return {
-                    "id": key,
-                    "name": person["name"],
-                    "type": "human" if person.get("element_type") == "human" else "service",
-                    "external": person.get("kind") == "external",
-                }
-
-            fields = (
-                request["fields"]
-                if request
-                else [f for data in row.get("data_ref", []) for f in data["fields"]]
-            )
-            steps.append(
+def _steps(sequence):
+    for order, row in enumerate(sequence, 1):
+        refs = _refs(row["source_refs"])
+        yield {
+            **{
+                key: row[key]
+                for key in ("id", "direction", "sender", "receiver", "api_id", "parent_id", "route")
+            },
+            "order": order,
+            "kind": "interaction",
+            "layer": "RR",
+            "operation": {"name": row["message"], "kinds": []},
+            "entity_ids": [],
+            "data": [
                 {
-                    "id": row["id"],
-                    "order": len(steps) + 1,
-                    "kind": "interaction",
-                    "layer": "RR",
-                    "direction": row["direction"],
-                    "sender": party(row["sender"]),
-                    "receiver": party(row["receiver"]),
-                    "operation": {"name": row["message"], "kinds": []},
-                    "api_id": row["api_id"],
-                    "entity_ids": [],
-                    "parent_id": parent["id"] if not request else None,
-                    "data": [
-                        {
-                            "id": field,
-                            "name": field.split(".", 1)[-1],
-                            "location": field.split(".", 1)[0],
-                            "constraints": [],
-                            "source_refs": _refs(refs),
-                        }
-                        for field in dict.fromkeys(fields)
-                    ],
-                    "source_refs": _refs(refs),
-                    "route": routes[row["api_id"]],
+                    "id": field,
+                    "name": field.split(".", 1)[-1],
+                    "location": field.split(".", 1)[0] if "." in field else "",
+                    "constraints": [],
+                    "source_refs": refs,
                 }
-            )
-    return steps
+                for field in row["fields"]
+            ],
+            "source_refs": refs,
+        }
 
 
 def build(root, result):
     root = Path(root)
+    returns = {step["id"] for step in result["sequence"] if step["direction"] == "return"}
+
+    def target(anchor, cause):
+        if cause["category"] in rules.SERVICE_CONCERNS:
+            return "sender" if anchor in returns else "receiver"
+        return "data"
+
     channels = {
         channel: {"concerns": [], "scenarios": [], "pending": []} for channel in ("E", "G", "GT")
     }
@@ -207,7 +156,7 @@ def build(root, result):
                 {
                     "id": ident,
                     "step_id": anchor,
-                    "target": "receiver" if category == "数据库服务可用性" else "data",
+                    "target": target(anchor, members[0]["cause"]),
                     "key": KEYS[category],
                     "label": category,
                     "field_id": None,
@@ -227,7 +176,7 @@ def build(root, result):
             )
             base = {
                 "step_id": anchor,
-                "target": "receiver" if category == "数据库服务可用性" else "data",
+                "target": target(anchor, record["cause"]),
                 "key": KEYS[category],
                 "label": category,
                 "field_id": None,
@@ -261,7 +210,7 @@ def build(root, result):
             family = rules.scenario_family(members[0]["cause"])
             base = {
                 "step_id": anchor,
-                "target": "receiver" if family == rules.DATABASE_FAILURE else "data",
+                "target": target(anchor, members[0]["cause"]),
                 "key": rules.SCENARIO_KEYS[family],
                 "label": family,
                 "field_id": None,
@@ -298,7 +247,9 @@ def build(root, result):
                 {
                     **base,
                     "id": _id(channel + "-rr-scene", [result["case"]["id"], anchor, path_hash]),
-                    "condition": family + "导致本次业务操作失败",
+                    "condition": family
+                    if family in {rules.LLM_FAILURE, rules.PAYMENT_FAILURE}
+                    else family + "导致本次业务操作失败",
                     "rr_scenario_family": family,
                     "expected": expected,
                     "status": "active",
@@ -371,9 +322,9 @@ def build(root, result):
         "analysis_profile": "rr-boundary-v1",
         "analysis_mode": result.get("analysis_mode", "comparison"),
         "model_calls": 0,
-        "steps": _steps(root, result),
+        "steps": list(_steps(result["sequence"])),
         "channels": channels,
-        "registry": registry(),
+        "registry": registry([result]),
         "decisions": decisions,
         "pending": [],
         "documents": [

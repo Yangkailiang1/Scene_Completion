@@ -8,7 +8,10 @@ from scene_completion.infrastructure.storage import fingerprint
 from scene_completion.workflow.rr_boundary import rules, sources
 
 BRANCH = re.compile(r"^-\s+(.+?)(?:[；;→]|->)\s*(.+)$")
-SHARED = re.compile(r"^-\s+统一处理[（(](输入校验|字段约束|数据库异常)[）)]\s*[：:]\s*(.+)$")
+SHARED = re.compile(
+    r"^-\s+统一处理[（(](输入校验|字段约束|数据库异常|LLM 响应解析|支付结果)[）)]"
+    r"(?:\[([\w.-]+)\])?\s*[：:]\s*(.+)$"
+)
 DB_REQUIRED = re.compile(r"^-\s+数据库(?:服务)?(?:必须|应保持)可用[。.]?$")
 
 
@@ -38,7 +41,7 @@ def _causes(sections):
         if field := sources.FIELD.match(ref["quote"]):
             for clause in re.split(r"[；;]", field[2]):
                 for cause in rules.positive(field[1], clause.strip()):
-                    yield cause, clause.strip(), ref
+                    yield cause, ref
     # Entity rules can be described alongside the response object. Only an
     # explicit scoped uniqueness rule on a submitted field is projected here.
     for ref in sections.get("成功响应", []):
@@ -50,27 +53,55 @@ def _causes(sections):
                         and cause["rule"] == "unique"
                         and cause["spec"]
                     ):
-                        yield cause, clause.strip(), ref
+                        yield cause, ref
+
+
+def _anchored_causes(interactions, sections, sequence):
+    for cause, ref in _causes(sections):
+        anchor = sources.locate(interactions, field=cause["field"], text=ref["quote"])
+        if anchor or ref not in sections.get("成功响应", []):
+            yield anchor, cause, [ref]
+
+    # A service's failure belongs to its expected return, never to the
+    # human-facing response or to the outgoing request carrying the same data.
+    databases = []
+    for step in sequence:
+        if step["direction"] != "return" or not step["sender"]["external"]:
+            continue
+        technology = step["sender"].get("technology")
+        if technology == "database":
+            databases.append(step)
+        for ref in step["source_refs"]:
+            for cause in rules.service_causes(technology, ref["quote"]):
+                yield step["id"], cause, [ref]
     for ref in sections.get("业务规则", []):
-        if DB_REQUIRED.fullmatch(ref["quote"]):
-            yield rules.cause(rules.DATABASE, "unavailable"), ref["quote"], ref
+        if not DB_REQUIRED.fullmatch(ref["quote"]):
+            continue
+        cause = rules.cause(rules.DATABASE, "unavailable")
+        if databases:
+            for step in databases:
+                for rule in ("unreachable", "access_failed"):
+                    yield step["id"], rules.cause(rules.DATABASE, rule), [ref, *step["source_refs"]]
+        else:
+            # Original Mini inputs describe the database only as a precondition.
+            explicit_db = any(s["receiver"].get("technology") == "database" for s in sequence)
+            yield None if explicit_db else sources.locate(interactions), cause, [ref]
 
 
-def _generated(interactions, sections):
-    # A category-wide policy must be independently declared in normal RR
-    # contract text. Neither E nor GT can supply handling for G.
+def _generated(interactions, sections, sequence=()):
     policies = {}
     for ref in sections.get("业务规则", []):
         if policy := SHARED.fullmatch(ref["quote"]):
-            policies.setdefault(policy[1], []).append((policy[2], ref))
+            policies.setdefault((policy[1], policy[2]), []).append((policy[3], ref))
+    routes = {row["id"]: row["api_id"] for row in sequence}
     found = {}
-    for cause, clause, ref in _causes(sections):
-        anchor = sources.locate(interactions, field=cause["field"], text=ref["quote"])
-        if not anchor and ref in sections.get("成功响应", []):
-            continue  # Fields that are never submitted don't have an input concern.
-        expected, refs = "", [ref]
-        if len(policies.get(cause["category"], [])) == 1:
-            expected, evidence = policies[cause["category"]][0]
+    for anchor, cause, refs in _anchored_causes(interactions, sections, sequence):
+        category = cause["category"]
+        matches = policies.get((category, routes.get(anchor)), policies.get((category, None), []))
+        expected = ""
+        ref = refs[0]
+        if len(matches) == 1:
+            expected, evidence = matches[0]
             refs.append(evidence)
         key = (anchor, fingerprint(cause)) if anchor else (anchor, fingerprint([cause, ref]))
         if key in found:
@@ -89,13 +120,12 @@ def _generated(interactions, sections):
                 refs,
                 handling_origin="positive_contract"
                 if expected
-                else (
-                    "conflicting_contracts"
-                    if len(policies.get(cause["category"], [])) > 1
-                    else "unspecified"
-                ),
+                else ("conflicting_contracts" if len(matches) > 1 else "unspecified"),
             )
-    return list(found.values())
+    positions = {step["id"]: i for i, step in enumerate(sequence)}
+    return sorted(
+        found.values(), key=lambda row: positions.get(row["interaction_id"], len(positions))
+    )
 
 
 def _existing(interactions, sections, fields):
@@ -294,9 +324,10 @@ def _compare(ground, existing, generated):
 def run(input_dir, case_id, *, generation_only=False):
     root = Path(input_dir)
     title, sections, routes, main = sources.requirements(root, case_id)
-    interactions = sources.interactions(root, case_id, title, routes, main)
+    sequence = sources.sequence(root, case_id, title, routes, main)
+    interactions = sources.inputs(sequence)
     fields = sorted({field for row in interactions for field in row["fields"]})
-    generated = _generated(interactions, sections)
+    generated = _generated(interactions, sections, sequence)
     if generation_only:
         _generation_handling(generated)
         existing, ground, excluded = [], [], []
@@ -315,6 +346,7 @@ def run(input_dir, case_id, *, generation_only=False):
         "model_calls": 0,
         "analysis_mode": "generation_only" if generation_only else "comparison",
         "interactions": interactions,
+        "sequence": sequence,
         "records": records,
         "concerns": _concerns(evidence),
         "scenarios": scenarios,

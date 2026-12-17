@@ -122,6 +122,14 @@ export function useAppController() {
   useEffect(() => {
     loadProjects()
       .then((list) => {
+        const results = new URLSearchParams(window.location.search).get(
+          "results",
+        );
+        if (results && list.some((p) => p.id === results)) {
+          openProject(results);
+          setManagement("results");
+          return;
+        }
         const saved = localStorage.getItem("scene-selected-project");
         if (saved && list.some((p) => p.id === saved)) openProject(saved);
       })

@@ -1,9 +1,18 @@
-import { ChevronRight, Layers3, Pause, Play, Square } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  ChevronRight,
+  Ellipsis,
+  Layers3,
+  Pause,
+  Play,
+  Square,
+} from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { api, projectUrl } from "../../shared/api";
 import { cn } from "../../shared/utils";
 import type { AppController } from "../types";
 export function ProjectHeader({
+  resultControls,
   project,
   streamConnected,
   setGraphMaximized,
@@ -41,17 +50,27 @@ export function ProjectHeader({
   | "start"
   | "graph"
   | "controlRun"
->) {
+> & {
+  resultControls?: {
+    navigation: ReactNode;
+    status: ReactNode;
+    focus: ReactNode;
+  };
+}) {
   return (
     <header className="topbar">
       <div className="min-w-0">
-        <div className="breadcrumb">
-          <Layers3 size={12} /> 场景工作台 <ChevronRight size={12} />
-          {project?.name || "项目概览"}
-        </div>
-        <h1>{project?.name || "需求场景审核工作台"}</h1>
+        {!resultControls && (
+          <div className="breadcrumb">
+            <Layers3 size={12} /> 场景工作台 <ChevronRight size={12} />
+            {project?.name || "项目概览"}
+          </div>
+        )}
+        <h1 title={project?.name}>{project?.name || "需求场景审核工作台"}</h1>
       </div>
-      <div className="flex items-center gap-2">
+      {resultControls?.navigation}
+      <div className="project-actions flex items-center gap-2">
+        {resultControls?.focus}
         <span
           className={cn("connection", streamConnected && "online")}
           title={streamConnected ? "实时事件已连接" : "本地工作台"}
@@ -59,8 +78,13 @@ export function ProjectHeader({
           <span />
         </span>
         <details className="workspace-menu">
-          <summary aria-label="更多项目操作">更多操作</summary>
+          <summary aria-label="更多项目操作" title="更多项目操作">
+            {resultControls ? <Ellipsis size={17} /> : "更多操作"}
+          </summary>
           <div className="workspace-menu-content">
+            {resultControls && (
+              <div className="result-run-status">{resultControls.status}</div>
+            )}
             <button
               onClick={() => {
                 setGraphMaximized(false);

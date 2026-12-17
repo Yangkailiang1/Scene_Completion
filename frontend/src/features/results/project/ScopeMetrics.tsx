@@ -66,8 +66,8 @@ export function ScopeMetricsSummary({
   const metrics = index?.metrics;
   return (
     <div className="management-view results-view ssd-results">
-      {navigation}
       <div className="results-compact-controls">
+        {navigation}
         {sourceControl}
         <span className="results-compact-description">
           用例交互＋共用外部服务 · 关注点与场景分别计分

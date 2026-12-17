@@ -258,3 +258,29 @@ def test_positive_database_rule_generates_second_family_without_assumed_rollback
     assert scene["expected"] == "提示数据库访问异常；停止本次业务操作"
     assert scene["rr_handling"]["response_status"] is None
     assert not any("回滚" in action for action in scene["rr_handling"]["actions"])
+
+
+def test_external_failures_require_corresponding_return_contracts():
+    assert not list(rules.service_causes("payment", "支付状态 PENDING，等待结果"))
+    assert not list(rules.service_causes("llm", "返回纯文本"))
+    assert not list(rules.service_causes("payment", "返回 JSON，必填字段为订单号"))
+    assert not list(rules.service_causes("database", "支付状态 FAILED"))
+    assert [item["rule"] for item in rules.service_causes("llm", "返回 JSON")] == ["invalid_json"]
+    assert [item["rule"] for item in rules.service_causes("payment", "支付状态 FAILED")] == [
+        "payment_failed"
+    ]
+
+
+def test_purchase_rejects_unrelated_response_parent(tmp_path):
+    import json
+
+    import pytest
+
+    root = tmp_path / "input"
+    shutil.copytree(MINI.parents[1] / "mini-mall-purchase" / "输入文件", root)
+    path = next(root.rglob("SSD.json"))
+    ssd = json.loads(path.read_text())
+    ssd["scenarios"]["SC_MAIN"]["interaction"][2]["parent_id"] = "S1"
+    path.write_text(json.dumps(ssd, ensure_ascii=False))
+    with pytest.raises(ValueError, match="S3 无法唯一对应"):
+        run(root, "UC-006", generation_only=True)

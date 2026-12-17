@@ -9,6 +9,8 @@ import {
   Files,
   FileText,
   GripVertical,
+  Maximize2,
+  Minimize2,
   Plus,
   RefreshCw,
   Workflow,
@@ -167,6 +169,131 @@ export default function App() {
     ? Number(snapshot?.manifest?.pending_count || 0)
     : snapshot?.review_summary?.unresolved || 0;
   const pendingItems = ssdWorkflow ? unresolvedCount : pendingReviews;
+  const projectStatus = (
+    <>
+      <span
+        className={`status-dot ${running ? "blue" : ["complete", "complete_with_questions"].includes(snapshot?.job.status || "") ? "green" : failedNodes.length ? "red" : "gray"}`}
+      />
+      <strong>
+        {snapshot?.review_only
+          ? "业务审核 · 不运行模型"
+          : snapshot?.job.status === "paused"
+            ? "已暂停"
+            : snapshot?.job.reason === "user_stop"
+              ? "已停止"
+              : running
+                ? "正在执行"
+                : ["complete", "complete_with_questions"].includes(
+                      snapshot?.job.status || "",
+                    )
+                  ? unresolvedCount
+                    ? `执行完成 · ${unresolvedCount} 项待确认`
+                    : "执行完成"
+                  : failedNodes.length
+                    ? "存在失败节点"
+                    : snapshot?.job.status === "waiting"
+                      ? "等待确认 / 补充"
+                      : "待运行"}
+      </strong>
+      <span className="status-divider" />
+      <span>
+        已完成 <b>{graph.nodes.filter((n) => n.status === "passed").length}</b>{" "}
+        /{" "}
+        {
+          graph.nodes.filter((n) => !n.planned && n.status !== "disabled")
+            .length
+        }{" "}
+        个已发现节点
+      </span>
+      <span>
+        {ssdWorkflow ? "待确认" : "待审核"} <b>{pendingItems}</b>
+      </span>
+    </>
+  );
+  const workspaceViews = (
+    <nav className="workspace-views" aria-label="工作区视图">
+      <button
+        className={management === "imports" ? "active" : ""}
+        onClick={() => {
+          setManagement("imports");
+          setUsageOpen(false);
+        }}
+      >
+        输入与导入
+      </button>
+      <button
+        className={!management && !usageOpen ? "active" : ""}
+        onClick={() => {
+          setManagement(null);
+          setUsageOpen(false);
+        }}
+      >
+        工作区
+      </button>
+      <button
+        className={management === "results" ? "active" : ""}
+        onClick={() => {
+          setManagement("results");
+          setUsageOpen(false);
+        }}
+      >
+        最终结果
+      </button>
+      <button
+        className={management === "pending" ? "active" : ""}
+        onClick={() => {
+          setManagement("pending");
+          setUsageOpen(false);
+        }}
+      >
+        待确认项
+      </button>
+      <button
+        className={management === "concerns" ? "active" : ""}
+        onClick={() => {
+          setManagement("concerns");
+          setUsageOpen(false);
+        }}
+      >
+        关注点设置
+      </button>
+      <button
+        className={management === "recommendations" ? "active" : ""}
+        onClick={() => {
+          setManagement("recommendations");
+          setUsageOpen(false);
+        }}
+      >
+        推荐审核
+      </button>
+      <button
+        className={management === "handoff" ? "active" : ""}
+        onClick={() => requestReview()}
+      >
+        审核交接
+      </button>
+      <button
+        className={management === "patterns" ? "active" : ""}
+        onClick={() => {
+          setManagement("patterns");
+          setUsageOpen(false);
+        }}
+      >
+        模式与风险
+      </button>
+      <button
+        className={usageOpen ? "active" : ""}
+        onClick={() => {
+          setManagement(null);
+          setUsageTask(null);
+          setUsageOpen(true);
+        }}
+      >
+        用量与费用
+      </button>
+    </nav>
+  );
+  const focusLabel = workspaceFocus ? "退出专注" : "专注工作区";
   return (
     <div
       className={cn(
@@ -191,6 +318,35 @@ export default function App() {
       />
       <div className="workspace-shell">
         <ProjectHeader
+          resultControls={
+            management === "results"
+              ? {
+                  navigation: workspaceViews,
+                  status: projectStatus,
+                  focus: (
+                    <button
+                      className="workspace-focus-toggle"
+                      title={focusLabel}
+                      aria-label={focusLabel}
+                      aria-pressed={workspaceFocus}
+                      onClick={() => {
+                        localStorage.setItem(
+                          "scene-results-focus",
+                          String(!workspaceFocus),
+                        );
+                        setWorkspaceFocus(!workspaceFocus);
+                      }}
+                    >
+                      {workspaceFocus ? (
+                        <Minimize2 size={15} />
+                      ) : (
+                        <Maximize2 size={15} />
+                      )}
+                    </button>
+                  ),
+                }
+              : undefined
+          }
           {...{
             project,
             streamConnected,
@@ -253,145 +409,12 @@ export default function App() {
                   当前是旧版运行记录。继续运行会创建关注点与场景两层新版项目；原项目与失败记录保留。
                 </div>
               )}
-            <div className="project-statusbar">
-              {management === "results" && (
-                <button
-                  className="workspace-focus-toggle"
-                  aria-pressed={workspaceFocus}
-                  onClick={() =>
-                    setWorkspaceFocus((value) => {
-                      localStorage.setItem(
-                        "scene-results-focus",
-                        String(!value),
-                      );
-                      return !value;
-                    })
-                  }
-                >
-                  {workspaceFocus ? "退出专注" : "专注工作区"}
-                </button>
-              )}
-              <span
-                className={`status-dot ${running ? "blue" : ["complete", "complete_with_questions"].includes(snapshot?.job.status || "") ? "green" : failedNodes.length ? "red" : "gray"}`}
-              />
-              <strong>
-                {snapshot?.review_only
-                  ? "业务审核 · 不运行模型"
-                  : snapshot?.job.status === "paused"
-                    ? "已暂停"
-                    : snapshot?.job.reason === "user_stop"
-                      ? "已停止"
-                      : running
-                        ? "正在执行"
-                        : ["complete", "complete_with_questions"].includes(
-                              snapshot?.job.status || "",
-                            )
-                          ? unresolvedCount
-                            ? `执行完成 · ${unresolvedCount} 项待确认`
-                            : "执行完成"
-                          : failedNodes.length
-                            ? "存在失败节点"
-                            : snapshot?.job.status === "waiting"
-                              ? "等待确认 / 补充"
-                              : "待运行"}
-              </strong>
-              <span className="status-divider" />
-              <span>
-                已完成{" "}
-                <b>{graph.nodes.filter((n) => n.status === "passed").length}</b>{" "}
-                /{" "}
-                {
-                  graph.nodes.filter(
-                    (n) => !n.planned && n.status !== "disabled",
-                  ).length
-                }{" "}
-                个已发现节点
-              </span>
-              <span>
-                {ssdWorkflow ? "待确认" : "待审核"} <b>{pendingItems}</b>
-              </span>
-              <nav className="workspace-views" aria-label="工作区视图">
-                <button
-                  className={management === "imports" ? "active" : ""}
-                  onClick={() => {
-                    setManagement("imports");
-                    setUsageOpen(false);
-                  }}
-                >
-                  输入与导入
-                </button>
-                <button
-                  className={!management && !usageOpen ? "active" : ""}
-                  onClick={() => {
-                    setManagement(null);
-                    setUsageOpen(false);
-                  }}
-                >
-                  工作区
-                </button>
-                <button
-                  className={management === "results" ? "active" : ""}
-                  onClick={() => {
-                    setManagement("results");
-                    setUsageOpen(false);
-                  }}
-                >
-                  最终结果
-                </button>
-                <button
-                  className={management === "pending" ? "active" : ""}
-                  onClick={() => {
-                    setManagement("pending");
-                    setUsageOpen(false);
-                  }}
-                >
-                  待确认项
-                </button>
-                <button
-                  className={management === "concerns" ? "active" : ""}
-                  onClick={() => {
-                    setManagement("concerns");
-                    setUsageOpen(false);
-                  }}
-                >
-                  关注点设置
-                </button>
-                <button
-                  className={management === "recommendations" ? "active" : ""}
-                  onClick={() => {
-                    setManagement("recommendations");
-                    setUsageOpen(false);
-                  }}
-                >
-                  推荐审核
-                </button>
-                <button
-                  className={management === "handoff" ? "active" : ""}
-                  onClick={() => requestReview()}
-                >
-                  审核交接
-                </button>
-                <button
-                  className={management === "patterns" ? "active" : ""}
-                  onClick={() => {
-                    setManagement("patterns");
-                    setUsageOpen(false);
-                  }}
-                >
-                  模式与风险
-                </button>
-                <button
-                  className={usageOpen ? "active" : ""}
-                  onClick={() => {
-                    setManagement(null);
-                    setUsageTask(null);
-                    setUsageOpen(true);
-                  }}
-                >
-                  用量与费用
-                </button>
-              </nav>
-            </div>
+            {management !== "results" && (
+              <div className="project-statusbar">
+                {projectStatus}
+                {workspaceViews}
+              </div>
+            )}
             {current && !management && !usageOpen && (
               <WorkspaceMonitor
                 project={current}

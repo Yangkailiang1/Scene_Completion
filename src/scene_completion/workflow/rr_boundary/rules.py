@@ -1,4 +1,4 @@
-"""Recognize only documented RR validation, field constraint and database causes."""
+"""Recognize RR input constraints and typed external response contracts."""
 
 import re
 
@@ -7,10 +7,25 @@ from scene_completion.analysis.concerns.constraint_atoms import normalize_rules
 INPUT = "输入校验"
 FIELD = "字段约束"
 DATABASE = "数据库异常"
+LLM = "LLM 响应解析"
+PAYMENT = "支付结果"
 # Detailed concerns stay on interactions; these two families only group scenes.
 INPUT_DATA = "输入数据异常"
 DATABASE_FAILURE = "外部数据库不可用"
-SCENARIO_KEYS = {INPUT_DATA: "rr.input_data", DATABASE_FAILURE: "rr.database_failure"}
+LLM_FAILURE = "LLM 响应解析失败"
+PAYMENT_FAILURE = "支付失败"
+SCENARIO_KEYS = {
+    INPUT_DATA: "rr.input_data",
+    DATABASE_FAILURE: "rr.database_failure",
+    LLM_FAILURE: "rr.llm_response_failure",
+    PAYMENT_FAILURE: "rr.payment_failure",
+}
+SERVICE_CONCERNS = {
+    DATABASE: "数据库服务可用性",
+    LLM: LLM,
+    PAYMENT: "支付结果有效性",
+}
+SERVICE_FAMILIES = {DATABASE: DATABASE_FAILURE, LLM: LLM_FAILURE, PAYMENT: PAYMENT_FAILURE}
 CONCERN_KEYS = {
     "数据完整性": "rr.input.completeness",
     "数据类型": "rr.input.type",
@@ -21,6 +36,8 @@ CONCERN_KEYS = {
     "数据合法性": "rr.input.legality",
     FIELD: "rr.field_constraint",
     "数据库服务可用性": "rr.database_availability",
+    LLM: "rr.llm_response_parsing",
+    "支付结果有效性": "rr.payment_result",
 }
 RULE_CONCERNS = {
     "required": "数据完整性",
@@ -39,15 +56,15 @@ RULE_CONCERNS = {
 
 
 def concern_category(cause):
-    if cause["category"] == DATABASE:
-        return "数据库服务可用性"
+    if cause["category"] in SERVICE_CONCERNS:
+        return SERVICE_CONCERNS[cause["category"]]
     if cause["category"] == FIELD:
         return FIELD
     return RULE_CONCERNS[cause["rule"]]
 
 
 def scenario_family(cause):
-    return DATABASE_FAILURE if cause["category"] == DATABASE else INPUT_DATA
+    return SERVICE_FAMILIES.get(cause["category"], INPUT_DATA)
 
 
 AUTH = re.compile(r"Authorization|Idempotency-Key|x-service-id|权限|认证|Bearer", re.I)
@@ -103,6 +120,8 @@ def positive(field, text):
         return [cause(INPUT, "required", field, True)]
     if re.fullmatch(r"非空|不能为空|不可为空", text):
         return [cause(INPUT, "empty", field, True)]
+    if re.fullmatch(r"(?:不得|不能|不可)超过可用库存", text):
+        return [cause(FIELD, "stock_limit", field)]
     if re.search(r"不得改变|不可修改|不允许修改|只能保持原值", text):
         return [cause(FIELD, "immutable", field)]
     if re.search(r"不可重名|不得重名|必须唯一|不得重复", text):
@@ -123,6 +142,24 @@ def positive(field, text):
             value = {"bound": value, "unit": atom["unit"].lower()}
         results.append(cause(INPUT, OPERATIONS[operation], field, value))
     return results
+
+
+def service_causes(technology, text):
+    """Derive distinct violations of the service's documented return contract."""
+    if technology == "llm":
+        if re.search(r"返回\s*(?:有效|合法)?\s*JSON\b", text, re.I):
+            yield cause(LLM, "invalid_json")
+        if re.search(r"必填字段|必须包含", text):
+            yield cause(LLM, "missing_field")
+        if re.search(r"(?:为|类型为)(?:整数|字符串|数组|布尔值|数值)", text):
+            yield cause(LLM, "wrong_type")
+    elif technology == "payment" and "支付状态" in text and re.search(r"\bFAILED\b", text):
+        # A missing or uncertain payment result is never an explicit refusal.
+        yield cause(PAYMENT, "payment_failed")
+        if "余额不足" in text:
+            yield cause(PAYMENT, "insufficient_funds")
+        if "支付被拒绝" in text:
+            yield cause(PAYMENT, "payment_declined")
 
 
 def _mentioned_field(text, fields):
@@ -224,7 +261,9 @@ def handling(text):
                 parts["error_code"] = match[2]
             else:
                 parts["response_text"].append(clause)
-        elif re.match(r"返回(?!(?:上一步|上一页|.{0,8}(?:输入|填写).{0,8}步骤))|提示|报错", clause):
+        elif re.match(
+            r"返回(?!(?:上一步|上一页|.{0,8}(?:输入|填写|确认).{0,8}步骤))|提示|报错", clause
+        ):
             parts["response_text"].append(clause)
         else:
             parts["actions"].append(clause)
@@ -273,6 +312,15 @@ def failure_condition(c):
         "legality": f"{field} 包含不允许的字符",
         "unique": f"{field} 在约定范围内重复（{value or '范围待明确'}）",
         "immutable": f"{field} 被修改为与原值不同",
+        "stock_limit": f"{field} 超过可用库存",
+        "invalid_json": "LLM 返回内容不是合法 JSON",
+        "missing_field": "LLM 返回的 JSON 缺少必填字段",
+        "wrong_type": "LLM 返回的字段类型与约定不符",
+        "payment_failed": "支付系统明确返回 FAILED",
+        "insufficient_funds": "支付账户余额不足",
+        "payment_declined": "支付被拒绝",
+        "unreachable": "外部数据库连接不可达",
+        "access_failed": "外部数据库访问失败",
         "unavailable": "数据库不可用",
         "update_failed": "数据库更新失败",
         "write_failed": "数据库写入失败",

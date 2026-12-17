@@ -134,8 +134,8 @@ export function ResultsView(props: {
   const activeScope = scope === "metrics" ? "metrics" : "interaction";
   const resultSourceControl = hasCurrent ? (
     <>
-      <label>
-        结果视图
+      <label className="result-source-selector">
+        <span>结果视图</span>
         <select
           aria-label="结果视图来源"
           value={source}
@@ -167,28 +167,50 @@ export function ResultsView(props: {
     return (
       <SavedResultsView {...props} resultSourceControl={resultSourceControl} />
     );
+  const showShared =
+    source !== "legacy" && (sharedMode || (!hasSsd && available.length > 0));
+  const selectedTab =
+    activeScope === "metrics"
+      ? "metrics"
+      : showShared
+        ? "shared_services"
+        : "interaction";
+  const tabs =
+    source === "legacy"
+      ? ([
+          ["interaction", "交互级"],
+          ["metrics", "项目指标"],
+        ] as const)
+      : ([
+          ["interaction", "用例交互"],
+          ["shared_services", "共用外部服务"],
+          ["metrics", "项目指标"],
+        ] as const);
   const navigation = (
-    <div
-      className="results-area-nav view-segments"
-      role="tablist"
-      aria-label="结果统计范围"
-    >
-      {(["interaction", "metrics"] as const).map((area) => (
+    <div className="result-scope-tabs" role="tablist" aria-label="结果统计范围">
+      {tabs.map(([area, label]) => (
         <button
           key={area}
           role="tab"
-          aria-selected={activeScope === area}
-          className={activeScope === area ? "active" : ""}
+          aria-selected={selectedTab === area}
+          disabled={
+            area === "interaction" &&
+            !hasSsd &&
+            available.length > 0 &&
+            source !== "legacy"
+          }
           onClick={() => {
+            if (area === selectedTab) return;
             if (dirty) {
               setNotice("当前修改尚未保存，请先保存或放弃修改再切换分析范围。");
               return;
             }
-            setScope(area);
+            setScope(area === "metrics" ? "metrics" : "interaction");
+            setSharedMode(area === "shared_services");
             setNotice("");
           }}
         >
-          {area === "metrics" ? "项目指标" : scopeNames[area]}
+          {label}
         </button>
       ))}
     </div>
@@ -242,48 +264,13 @@ export function ResultsView(props: {
         sourceControl={resultSourceControl}
       />
     );
-  const interactionNav = (
-    <>
-      {navigation}
-      <div
-        className="results-subnav view-segments"
-        role="group"
-        aria-label="交互结果分类"
-      >
-        <button
-          aria-pressed={!sharedMode}
-          onClick={() => {
-            if (dirty) {
-              setNotice("请先保存或放弃草稿。");
-              return;
-            }
-            setSharedMode(false);
-          }}
-        >
-          用例交互
-        </button>
-        <button
-          aria-pressed={sharedMode}
-          onClick={() => {
-            if (dirty) {
-              setNotice("请先保存或放弃草稿。");
-              return;
-            }
-            setSharedMode(true);
-          }}
-        >
-          共用外部服务
-        </button>
-      </div>
-    </>
-  );
-  if (sharedMode || (!hasSsd && available.length))
+  if (showShared)
     return (
       <ProjectScopeResultsView
         key={`${props.project}:shared_services`}
         {...props}
         scope="shared_services"
-        navigation={interactionNav}
+        navigation={navigation}
         sourceControl={resultSourceControl}
         onNavigateCase={(caseId, stepId) => {
           if (dirty) {
@@ -304,14 +291,16 @@ export function ResultsView(props: {
       initialIndex={modern.index}
       onDirtyChange={onDirtyChange}
       resultSourceControl={resultSourceControl}
-      scopeNavigation={interactionNav}
+      scopeNavigation={navigation}
       requestedCaseId={jump?.caseId || props.requestedCaseId}
       requestedStepId={jump?.stepId || props.requestedStepId}
     />
   ) : (
     <div className="management-view results-view">
-      {navigation}
-      <div className="results-compact-controls">{resultSourceControl}</div>
+      <div className="results-compact-controls">
+        {navigation}
+        {resultSourceControl}
+      </div>
       <p className="management-loading">当前尚无交互级结果。</p>
     </div>
   );

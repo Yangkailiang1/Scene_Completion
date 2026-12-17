@@ -85,11 +85,11 @@ beforeEach(() => {
 
 test("keeps interaction results and shared services together, with separate project totals", async () => {
   render(<ResultsView project="P1" />);
-  for (const name of ["交互级", "项目指标"])
+  for (const name of ["用例交互", "共用外部服务", "项目指标"])
     expect(await screen.findByRole("tab", { name })).toBeTruthy();
   expect(screen.queryByRole("tab", { name: "业务链路" })).toBeNull();
   expect(screen.queryByRole("tab", { name: "项目架构" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "共用外部服务" }));
+  fireEvent.click(screen.getByRole("tab", { name: "共用外部服务" }));
   expect(await screen.findByText("项目范围页：shared_services")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: "项目指标" }));
   expect(await screen.findByText("项目分层与汇总指标")).toBeTruthy();

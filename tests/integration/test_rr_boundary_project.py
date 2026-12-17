@@ -130,3 +130,65 @@ def test_generation_only_merges_causes_without_reading_inverse_tests(tmp_path):
     assert set(scene["concern_ids"]) == {c["id"] for c in bundle["channels"]["G"]["concerns"]}
     assert [doc["id"] for doc in bundle["documents"]] == ["系统需求_spec.md"]
     app.state.workbench.pool.shutdown(wait=False)
+
+
+def test_purchase_sequence_preserves_response_anchors_and_cause_evidence(tmp_path):
+    publish = runpy.run_path(str(REPO / "tools/rr_boundary_project.py"))["publish"]
+    project = publish(
+        tmp_path,
+        REPO / "datasets/mini-mall-purchase/输入文件",
+        ["UC-006"],
+        "购买商品",
+        generation_only=True,
+    )
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    prefix = f"/api/projects/{project['id']}"
+    editor = client.get(prefix + "/results/UC-006/editor?compact=true")
+    assert editor.status_code == 200
+    bundle = editor.json()["bundle"]
+    steps = bundle["steps"]
+    assert [s["id"] for s in steps] == [f"S{i}" for i in range(1, 11)]
+    assert len({step[side]["id"] for step in steps for side in ("sender", "receiver")}) == 5
+    for step in steps:
+        assert step["sender"]["external"] != step["receiver"]["external"]
+        assert step["data"] and step["operation"]["name"] and step["source_refs"]
+    assert {s["id"]: s["parent_id"] for s in steps if s["direction"] == "return"} == {
+        "S3": "S2",
+        "S5": "S4",
+        "S6": "S1",
+        "S9": "S8",
+        "S10": "S7",
+    }
+    assert [steps[i]["sender"]["technology"] for i in (2, 4, 8)] == ["llm", "database", "payment"]
+    assert bundle["analysis_mode"] == "generation_only"
+    assert not bundle["decisions"] and not bundle["model_calls"]
+    assert all(not any(bundle["channels"][c].values()) for c in ("GT", "E"))
+    g = bundle["channels"]["G"]
+    assert not g["pending"]
+    assert len(g["concerns"]) == 11
+    assert [
+        (s["step_id"], s["rr_scenario_family"], s["target"], len(s["rr_records"]))
+        for s in g["scenarios"]
+    ] == [
+        ("S1", "输入数据异常", "data", 4),
+        ("S3", "LLM 响应解析失败", "sender", 3),
+        ("S5", "外部数据库不可用", "sender", 2),
+        ("S7", "输入数据异常", "data", 11),
+        ("S9", "支付失败", "sender", 3),
+    ]
+    lines = bundle["documents"][0]["content"].splitlines()
+    for scene in g["scenarios"]:
+        concerns = [c for c in g["concerns"] if c["step_id"] == scene["step_id"]]
+        assert set(scene["concern_ids"]) == {c["id"] for c in concerns}
+        assert all(c["target"] == scene["target"] and c["status"] == "active" for c in concerns)
+        assert scene["status"] == "active" and "回滚" not in scene["expected"]
+        for record in scene["rr_records"]:
+            assert record["source_refs"]
+            assert all(lines[r["line_start"] - 1] == r["quote"] for r in record["source_refs"])
+    first, llm, db, checkout, pay = g["scenarios"]
+    assert "需求输入步骤" in first["expected"] and "重新描述" in llm["expected"]
+    assert db["handling_status"] == "method_policy"
+    assert "订单确认步骤" in checkout["expected"] and "字段约束" in checkout["rr_concern_labels"]
+    assert "保留待支付订单" in pay["expected"] and "允许顾客重试支付" in pay["expected"]
+    app.state.workbench.pool.shutdown(wait=False)
