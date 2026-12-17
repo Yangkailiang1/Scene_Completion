@@ -1,0 +1,89 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "RR-EVIDENCE",
+  "case_id": "UC-ORDER-PAY",
+  "kind": "existing",
+  "complete": true,
+  "sources": [
+    {
+      "id": "R49",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L49",
+      "line_start": 49,
+      "line_end": 49,
+      "quote": "- `[E1]`（对应 `S2`）：顾客未填写收货地址（`addressId` 为空）时，系统提示“请选择收货地址”，不锁库存不创建订单，返回订单确认页。"
+    },
+    {
+      "id": "R50",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L50",
+      "line_start": 50,
+      "line_end": 50,
+      "quote": "- `[E2]`（对应 `S2`）：请求未携带 `authToken` 时，系统提示“请先登录”，中止下单并引导顾客前往登录页。"
+    },
+    {
+      "id": "R51",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L51",
+      "line_start": 51,
+      "line_end": 51,
+      "quote": "- `[E3]`（对应 `S6`）：微信支付返回 `payStatus=FAILED`（如余额不足或支付被拒绝）时，系统提示支付失败原因，保留 `UNPAID` 待支付订单并允许顾客在 15 分钟内重试支付。"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "E1",
+      "step_id": "S2",
+      "condition": "顾客未填写收货地址（addressId 为空）",
+      "expected": "系统提示“请选择收货地址”，不锁库存不创建订单，返回订单确认页。",
+      "source_ids": [
+        "R49"
+      ],
+      "subject": "addressId",
+      "operator": "present",
+      "handling": {
+        "response": "请选择收货地址",
+        "state": "不锁库存不创建订单",
+        "recovery": "返回确认页"
+      }
+    },
+    {
+      "id": "E2",
+      "step_id": "S2",
+      "condition": "请求未携带 authToken",
+      "expected": "系统提示“请先登录”，中止下单并引导顾客前往登录页。",
+      "source_ids": [
+        "R50"
+      ],
+      "subject": "authToken",
+      "operator": "present",
+      "handling": {
+        "response": "请先登录",
+        "flow": "中止下单",
+        "recovery": "登录"
+      }
+    },
+    {
+      "id": "E3",
+      "step_id": "S6",
+      "condition": "微信支付返回 payStatus=FAILED（如余额不足或支付被拒绝）",
+      "expected": "系统提示支付失败原因，保留 UNPAID 待支付订单并允许顾客在 15 分钟内重试支付。",
+      "source_ids": [
+        "R51"
+      ],
+      "subject": "payStatus",
+      "operator": "failure_in",
+      "handling": {
+        "response": "提示支付失败",
+        "state": "保留 UNPAID 订单",
+        "recovery": "15 分钟内重试"
+      },
+      "value": [
+        "FAILED"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "MINI",
+  "case_id": "UC-004",
+  "kind": "case",
+  "name": "删除商品",
+  "steps": [
+    {
+      "id": "R1",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "Merchant",
+      "receiver": "SYS",
+      "operation": "删除商品",
+      "data": [
+        {
+          "id": "Authorization",
+          "name": "Authorization",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R106"
+          ],
+          "rules": [
+            {
+              "operator": "valid",
+              "value": "有效且未过期",
+              "source_ids": [
+                "R106"
+              ]
+            },
+            {
+              "operator": "permission",
+              "value": true,
+              "source_ids": [
+                "R106"
+              ]
+            }
+          ],
+          "role": "authentication"
+        },
+        {
+          "id": "Idempotency-Key",
+          "name": "Idempotency-Key",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R107"
+          ],
+          "rules": [
+            {
+              "operator": "length",
+              "value": [
+                8,
+                36
+              ],
+              "source_ids": [
+                "R107"
+              ]
+            },
+            {
+              "operator": "matches",
+              "value": "^[A-Za-z0-9_-]{8,36}$",
+              "source_ids": [
+                "R107"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "productId",
+          "name": "productId",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R108"
+          ],
+          "rules": [
+            {
+              "operator": "matches",
+              "value": "^P[0-9]{4}$",
+              "source_ids": [
+                "R108"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "version",
+          "name": "version",
+          "required": true,
+          "type": "integer",
+          "source_ids": [
+            "R109"
+          ],
+          "rules": [
+            {
+              "operator": "gte",
+              "value": 1,
+              "source_ids": [
+                "R109"
+              ]
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "R111"
+      ],
+      "feedback_required": true
+    },
+    {
+      "id": "R2",
+      "kind": "action",
+      "executor": "SYS",
+      "request_id": "R1",
+      "field_ids": [
+        "Authorization",
+        "Idempotency-Key",
+        "productId",
+        "version"
+      ],
+      "operation": "数据库原子核对商品归属、存在性、DRAFT状态和version后删除商品；PUBLISHED商品不允许删除。",
+      "source_ids": [
+        "R112"
+      ]
+    },
+    {
+      "id": "R3",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "R1",
+      "sender": "SYS",
+      "receiver": "Merchant",
+      "operation": "返回删除商品结果",
+      "data": [
+        {
+          "id": "productId",
+          "name": "productId"
+        },
+        {
+          "id": "deleted",
+          "name": "deleted"
+        }
+      ],
+      "source_ids": [
+        "R113"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R101",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L101",
+      "line_start": 101,
+      "line_end": 101,
+      "quote": "## UC-004 删除商品"
+    },
+    {
+      "id": "R102",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L102",
+      "line_start": 102,
+      "line_end": 102,
+      "quote": "- 目标：数据库原子核对商品归属、存在性、DRAFT状态和version后删除商品；PUBLISHED商品不允许删除。"
+    },
+    {
+      "id": "R103",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L103",
+      "line_start": 103,
+      "line_end": 103,
+      "quote": "- 参与者：商家、MiniMallPlatform。"
+    },
+    {
+      "id": "R104",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L104",
+      "line_start": 104,
+      "line_end": 104,
+      "quote": "- 接口：API-RR-04 DELETE /v1/products/{productId}；source_layer=RR。"
+    },
+    {
+      "id": "R105",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L105",
+      "line_start": 105,
+      "line_end": 105,
+      "quote": "### 请求参数"
+    },
+    {
+      "id": "R106",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L106",
+      "line_start": 106,
+      "line_end": 106,
+      "quote": "- header.Authorization（必填；类型: string；Bearer凭证必须有效且未过期；调用商家必须有当前操作权限）"
+    },
+    {
+      "id": "R107",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L107",
+      "line_start": 107,
+      "line_end": 107,
+      "quote": "- header.Idempotency-Key（必填；类型: string；长度 8-36；格式 ^[A-Za-z0-9_-]{8,36}$；同一商家、接口、幂等键和相同请求内容重复提交时复用首次成功结果，不重复写入；同键不同内容拒绝）"
+    },
+    {
+      "id": "R108",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L108",
+      "line_start": 108,
+      "line_end": 108,
+      "quote": "- path.productId（必填；类型: string；格式 ^P[0-9]{4}$）"
+    },
+    {
+      "id": "R109",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L109",
+      "line_start": 109,
+      "line_end": 109,
+      "quote": "- body.version（必填；类型: integer；version >= 1）"
+    },
+    {
+      "id": "R110",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L110",
+      "line_start": 110,
+      "line_end": 110,
+      "quote": "### 主成功场景"
+    },
+    {
+      "id": "R111",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L111",
+      "line_start": 111,
+      "line_end": 111,
+      "quote": "R1. 商家向MiniMallPlatform发送DELETE /v1/products/{productId}（API-RR-04），按字段表传递必填及实际提供的可选参数：header.Authorization、header.Idempotency-Key、path.productId、body.version。"
+    },
+    {
+      "id": "R112",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L112",
+      "line_start": 112,
+      "line_end": 112,
+      "quote": "R2. MiniMallPlatform确认身份和操作权限，完成删除商品；数据库原子核对商品归属、存在性、DRAFT状态和version后删除商品；PUBLISHED商品不允许删除。"
+    },
+    {
+      "id": "R113",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L113",
+      "line_start": 113,
+      "line_end": 113,
+      "quote": "R3. MiniMallPlatform向商家返回 HTTP 200，包含productId、deleted。"
+    }
+  ],
+  "effects": [
+    {
+      "id": "write",
+      "step_id": "R2",
+      "target": "Product",
+      "description": "删除商品",
+      "order": 1,
+      "scope": "local",
+      "completion": "on_success",
+      "reversible": null,
+      "can_fail": null,
+      "observable": true,
+      "source_ids": [
+        "R112"
+      ]
+    }
+  ],
+  "preconditions": [
+    {
+      "id": "exists",
+      "step_id": "R2",
+      "subject": "商品",
+      "operator": "present",
+      "value": true,
+      "source_ids": [
+        "R112"
+      ]
+    },
+    {
+      "id": "owner",
+      "step_id": "R2",
+      "subject": "商品所属商家",
+      "operator": "eq",
+      "value": {
+        "field": "当前商家"
+      },
+      "source_ids": [
+        "R112"
+      ]
+    },
+    {
+      "id": "state",
+      "step_id": "R2",
+      "subject": "商品状态",
+      "operator": "eq",
+      "value": "DRAFT",
+      "source_ids": [
+        "R112"
+      ]
+    },
+    {
+      "id": "version",
+      "step_id": "R2",
+      "subject": "提交版本",
+      "operator": "eq",
+      "value": {
+        "field": "商品当前版本"
+      },
+      "source_ids": [
+        "R112"
+      ]
+    },
+    {
+      "id": "consistent",
+      "step_id": "R2",
+      "subject": "同一商家和接口下同一幂等键的请求内容",
+      "operator": "eq",
+      "value": {
+        "field": "首次提交内容"
+      },
+      "source_ids": [
+        "R107"
+      ],
+      "guard_id": "reused"
+    }
+  ],
+  "guards": [
+    {
+      "id": "reused",
+      "step_id": "R2",
+      "condition": {
+        "field": "该幂等键已有记录",
+        "operator": "eq",
+        "value": true
+      },
+      "source_ids": [
+        "R107"
+      ]
+    }
+  ]
+}

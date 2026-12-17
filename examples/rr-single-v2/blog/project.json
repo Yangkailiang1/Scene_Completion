@@ -1,0 +1,35 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "BLOG",
+  "kind": "project",
+  "name": "博客更新 · 状态分支",
+  "participants": [
+    {
+      "id": "SYS",
+      "name": "博客系统",
+      "kind": "system",
+      "source_ids": [
+        "R2"
+      ]
+    },
+    {
+      "id": "Author",
+      "name": "作者",
+      "kind": "external_actor",
+      "source_ids": [
+        "R2"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R2",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L2",
+      "line_start": 2,
+      "line_end": 2,
+      "quote": "作者通过博客系统提交文章更新，作者是唯一外部参与者。"
+    }
+  ]
+}

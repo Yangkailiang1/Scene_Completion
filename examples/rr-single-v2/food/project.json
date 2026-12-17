@@ -1,0 +1,61 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "RR-EVIDENCE",
+  "kind": "project",
+  "name": "外卖点餐 · RR v2",
+  "participants": [
+    {
+      "id": "TakeawaySystem",
+      "name": "外卖点餐平台",
+      "kind": "system",
+      "source_ids": [
+        "R7"
+      ]
+    },
+    {
+      "id": "Customer",
+      "name": "顾客",
+      "kind": "external_actor",
+      "source_ids": [
+        "R8"
+      ]
+    },
+    {
+      "id": "WeChatPay",
+      "name": "微信支付",
+      "kind": "external_service",
+      "source_ids": [
+        "R9"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R7",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L7",
+      "line_start": 7,
+      "line_end": 7,
+      "quote": "- **目标系统（system）**：`TakeawaySystem`（外卖点餐平台整体）。"
+    },
+    {
+      "id": "R8",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L8",
+      "line_start": 8,
+      "line_end": 8,
+      "quote": "- **外部人类参与者（external_actor）**：`Customer`（顾客），通过外卖 App 发起结算下单并查看最终支付结果。"
+    },
+    {
+      "id": "R9",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L9",
+      "line_start": 9,
+      "line_end": 9,
+      "quote": "- **外部系统参与者（external_service）**：`WeChatPay`（微信支付），独立于本平台，负责执行实际资金扣款并返回扣款结果。"
+    }
+  ]
+}

@@ -1,81 +1,34 @@
 ---
 name: rr-exception-completion
-description: Normalize RR use cases, requirement fragments and diagrams into rr-single-v1 and run the single-use-case rule pipeline before optional E comparison.
+description: 将 RR 需求、用例和图表整理为 rr-single-v2 单用例输入，供规则脚本补全异常返回、关注点和场景。适用于客户前置抽取与工作台接入。
 ---
 
-# RR 系统级异常场景补全（OpenCode 接管 Skill）
+# 交付 RR 单用例输入
 
-## 上游输入约定
+首次接入先读交付包 references/rr-single-v2.schema.json 和 references/examples/blog。源码仓库对应 src/scene_completion/workflow/rr_single/schemas/rr-single-v2.schema.json 和 examples/rr-single-v2/blog。复杂循环和外部服务参照 food，检查口径见 references/rr-single-v2.md 或仓库 docs/reference/rr-single-v2.md。历史 v1 输入可原样运行。
 
-先检查是否已有同学交付的 UC、SSD、交互四元组或标准 JSON。保留其 ID、步骤顺序和原文定位，复用已核验结果，只补缺失证据。每份材料读一次，按项目共用边界和规则。默认串行，客户确认后最多 3 并发。
+## 只读取一次
 
-### 1. 从需求材料整理用例
+- 优先复用上游的系统边界、用例、SSD 和交互四元组。输入只有散乱需求点或界面时，按外部发起者、业务目标和可观察结果归组，每个独立目标一条用例、一张有序 SSD。保留原编号。
+- 检查 Word 正文、表格、图形与嵌入图，Markdown 正文、Mermaid、表格和引用图片。核实箭头、条件、执行者与方向。不可读的节点、缺失边界、无法确定的交互方向单列在交付说明，禁止臆造。
+- 仅用本项目 RR 与 SSD。SR、AR、测试和其他用例中的实现不能填补当前 RR 条件。拆分正向规定、统一处理和已经写出的具体异常分支。保存原文引用，以便脚本按 ID 获取证据。
+- 使用 UTF-8。每个来源包含 id、document、layer、location 和可核对的 quote。文本提供从 1 起算的 line_start、line_end。图像提供页码、图号和区域。将可展示的摘录保存到 specs/*.md，保留原始位置。项目、用例与 E 的来源 ID 避免重复。
 
-- 阅读 RR 正文、附表、原型、状态机图和背景材料。SR、AR 只补充可关联到当前 RR 的依据。冲突以 RR 为准。全程隔离测试用例和 GT。
-- 已有用例按原编号接入。只有需求点、界面或截图时，先按外部发起者、业务目标和可观察结果归组。一个独立目标对应一个 UC、一张有序 SSD。把分散描述的同一操作归到同一 UC。不要按接口数、字段数或截图数拆用例。
-- 缺少可证实的边界、交互方向、关键步骤顺序时，在单独的交付说明中列未决项和出处。不要编造顾客、定时器、请求、返回、角色权限或超时值。不要用内部任务单独构造对外消息。
-- Word 检查正文、表格、嵌入图片和图形。Markdown 检查正文、表格、内嵌图、相对路径引用的图片及 Mermaid 等图源。先读可用文本和图源，再看图片。OCR 只能辅助识字，逐条核对箭头方向、起止节点、动作和条件。看不到图片或无法判定的边列为未决，不能按状态枚举补齐迁移。
-- 在 sources 中保留 id、document、layer、location，可加 quote。Word 用章节、页码、图号和图中节点定位，Markdown 用行号、图路径和图中节点定位。需要工作台逐行展示时，将可核验摘录另存到 specs/*.md，保留原文件名和位置映射。
+## 交付目录
 
-### 2. 输出冻结输入
+1. project.json 含 version=rr-single-v2、kind=project、project_id、name、participants、sources。恰好一个 system。Actor 仅包含 external_actor、external_service。按产品边界识别数据库和模型，内部模块不列入参与者。
+2. cases/<case_id>/case.json 含同版本、kind=case、project_id、case_id、name、sources、steps。interaction 提供 sender、receiver、operation、data，direction 为 request 或 return。请求 parent_id 为空值，返回指向原请求。内部校验用 action，executor 为当前系统，request_id 指向原请求，field_ids 仅列实际校验的字段。缺失异常返回由脚本补。禁止把“没收到消息”填成真实返回。
+3. 如需对照，在 cases/<case_id>/existing.json 隔离具体异常 E，kind=existing。按触发位置标 step_id，记录 condition、expected、source_ids。subject、operator、value 对齐所违反的正向条件，另写原文明确的 handling。仅覆盖一部分标 coverage=subset。摘录不全用 complete=false。没有可靠清单可直接省略文件。
 
-按仓库 src/scene_completion/workflow/rr_single/schemas/rr-single-v1.schema.json 写入以下文件。可选证据有依据才提供。不能把内部组件当作 RR Actor。
+## 语义只整理一次
 
-- project.json 声明恰好一个 system。Actor 仅为 external_actor 和 external_service。内部实现可省略，也可用 internal_component 留作依据，但不能充当交互发送方或接收方。数据库、消息队列或模型是否外部以 RR 边界为准。
-- cases/<case_id>/case.json 只写正向用例。steps 按主成功流顺序排列。interaction 保留 sender、receiver、data、operation，请求和返回用 direction 和 parent_id 配对。action 保留内部校验等动作，用 request_id 指向原请求，已知校验字段用 field_ids。异常返回由平台补全，禁止上游生成 A、关注点或 G。
-- 有依据的字段类型、必填、枚举、范围放到 data，返回码及格式放在返回字段约束上。外部服务的明确超时阈值换算为秒写到请求 timeout_seconds。认证字段标注 role=authentication。缺少授权依据时禁止推断权限规则。
-- state_machines 按实体记录 states 和 transitions。每条迁移写 from、action、to、source_ids，可关联 step_id。迁移的执行者不自动成为外部 Actor。只有状态列表时 transitions 写空数组。只记录能核实且适用于本用例的正向迁移。迁移条件有原文时另附约束及来源，不能假设未列出的迁移都禁止。
-- operation_effects 按 step_id 记录 operation、preconditions 和 effects。原文明确的状态或准入条件可结构化为 op_state 或 op_precondition。前置条件识别和异常展开由平台负责，无法结构化的原文保留在 context。只有校验时 effects 为空。效果按实际执行顺序记录 order、target、description、scope、reversible、source_ids，若明确可失败或不可失败则填 can_fail。发出外部请求不等于外部已成功执行。
-- controls 记录 loop、alt、opt、async、scheduled、sequence 的作用步骤 step_ids。loop 的 item_dependency 取 sequential、independent 或 unknown。atomic 仅在明确时填写。在 description 和原文证据中分别写清失败后是继续还是停止，以及已完成项的保留、回滚或补偿。顺序执行不等于失败即停，整体原子也不能单独推出恢复方式。
-- decision_tables 只在明确存在优先级与兜底分支时填写。保留 priority_chain 和 fallback。未命中优惠而按原价结算属于正常分支。
-- context 存放当前用例未被上述结构表达的规则或通用处理约定，注明适用 step_id 和 source_ids。公共规则放入 project.shared_context，仅由适用的用例通过 shared_context_ids 引用。不能将具体已有异常改写成通用约定混入 G。
-- cases/<case_id>/existing.json 只放独立的原文异常 E，冻结 G 后再对照。禁止复制到正向输入。另列需要人工确认的项目，不向标准 JSON 塞入未定义字段。
+- 在 data 中写明有依据的 required、type、rules。把枚举、唯一和组合约束都放在字段上。认证标 role=authentication，明确授权才写 permission。外部服务请求显式依赖应答时标 requires_result，明示秒数才填 timeout_seconds。返回字段的失败值用 failure_in，解析要求用 type、required 或 parse。
+- 在 preconditions 记录当前操作必须满足的正向条件。仅有状态枚举不能推导哪些操作被禁止。state_machines 保留 states、entry_states、transitions 和 domain_complete。迁移写明 from、to、action、step_id、executor、source_ids，执行主体不明时不要替系统做决定。
+- 在 effects 按发生顺序写明业务变更、local 或 external、完成时机和 observable。未声明可失败性、可逆性时 can_fail、reversible 用 null。只有校验的步骤可以没有效果。发出请求不能证明对方执行成功。
+- 条件用 guards 绑定到对应 precondition、字段或 effect。例如选券才核销，支付成功才落账。controls 保留 loop、alt、opt 等范围。逐项条件用 scope=loop_item，逐项效果用 item_scoped=true。执行顺序、失败策略和整批原子性分别取证。决策表保留正常优先级及兜底。
+- 通用或本用例统一处理用 policies，挂在适用步骤与事件，只填原文明确的 response、flow、state、recovery。不要造出默认策略。仅对有引文但适用性不清的必要条件或处理填写 reviews，列出问题与有据可查的结构化 alternatives。无从判断时单列待确认。
+- 不生成关注点、原因、异常分支和场景。直接交付冻结输入及未决问题。若仓库可用，运行 python tools/rr_single_pipeline.py validate --input-dir INPUT --case CASE_ID。上游工作到此完成。
 
-例如确认订单支付成功落账的图中迁移，可以在 case.json 的 state_machines 数组放入如下对象。S7 和 FIG1 应替换为真实步骤及图文来源 ID。
+## 本地复核
 
-```json
-{
-  "entity": "Order",
-  "states": ["UNPAID", "PAID"],
-  "transitions": [
-    {"from": "UNPAID", "action": "支付成功落账", "to": "PAID", "step_id": "S7", "source_ids": ["FIG1"]}
-  ],
-  "source_ids": ["FIG1"]
-}
-```
-
-### 3. 平台职责与能力边界
-
-默认 rule-only。01 识别当前操作准入条件、字段、参与者和效果事实。02 配对请求并补全挂载位置。03 将 Actor、Data、Operation 关注点挂到交互。04 展开具体失败条件。05 检查失败时已产生的影响，区分原文处理、建议和待确认。06 同一挂载点、影响级别、响应、流程、业务状态、恢复方式均一致才归并。07 单独做 E 对照。
-
-当前脚本可校验状态迁移，但只利用状态集合辅助准入判断。决策表只存为事实。顺序循环区分首项和中途失败，尚不能通用执行所有停止或补偿语义。输出交付说明时指出这些限制。未匹配的文本留待确认。经授权可在 01、05、07 选择模型补充，无须为结构化字段重复调用模型。
-
-## 标准执行步骤
-
-先准备正向输入，验证并生成 G。下列示例以 UC-DEMO 为例，替换输入目录和用例 ID 后执行。validate 会同时校验已存在的 E，若 E 尚在整理，使用 run --g-only 自带的正向校验。
-
-```sh
-python tools/rr_single_pipeline.py validate --input-dir INPUT --case UC-DEMO
-python tools/rr_single_pipeline.py run --input-dir INPUT --case UC-DEMO --out-dir OUTPUT/run --mode rule-only --g-only
-```
-
-如需对照，在 G 冻结后交付或更新 existing.json，单独执行 diff。无 E 时跳过此命令。
-
-```sh
-python tools/rr_single_pipeline.py diff --input-dir INPUT --case UC-DEMO --out-dir OUTPUT/run --mode rule-only
-```
-
-本地发布和查看时执行以下命令。
-
-```sh
-python tools/rr_single_pipeline.py publish --input-dir INPUT --case UC-DEMO --out-dir OUTPUT/run --data-dir OUTPUT/workbench --name "RR 单用例验证"
-python serve.py --port 8769 --data-dir OUTPUT/workbench
-```
-
-extract-from-spec 仅供仓库外卖演示 UC-ORDER-PAY 使用。客户项目不得走该入口或使用 demo_profile。
-
-## 质量红线检查
-
-- 未经用户明确授权不要调用付费模型；严禁将 `.env`、密钥、账本或 `OUTPUT/` 提交到 Git。
-- 当 `failure_impact_level == "external_irreversible"`（如微信支付已扣款后本地更新状态失败），严禁生成“回滚扣款”或“引导重新支付”的处理建议。
-- `01–06` 生成过程严禁读取 `existing.json`；替换 `existing.json` 后重跑 `diff`，`06-generated.json` 的 SHA-256 必须保持完全不变。
+仅当用户要求运行补全时按参考方案执行 run。默认 rule-only，获准语义复核时用 ecnu-max。先生成并冻结 G，再单独运行 diff。多个用例独立运行，用 publish --case all 一次发布同一项目。不要把密钥、账本或原始运行目录放入交付包。

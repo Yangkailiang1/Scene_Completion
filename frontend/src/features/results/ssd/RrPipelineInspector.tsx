@@ -99,7 +99,22 @@ function RunDetails({ data, close }: { data: Doc; close: () => void }) {
           <p>
             {x.task} {x.error_type}
           </p>
+          {x.answers?.some((a: Doc) => a?.status === "unknown") && (
+            <p>调用成功，原文证据不足。未确定的解释保留为待确认。</p>
+          )}
           <p>{x.adopted_ids?.join("、")}</p>
+          {x.questions && (
+            <details>
+              <summary>提交的证据和模型判断</summary>
+              <pre>
+                {JSON.stringify(
+                  { questions: x.questions, answers: x.answers },
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
+          )}
         </article>
       ))}
       <h4>待确认 · {issues.length}</h4>
@@ -112,8 +127,8 @@ function RunDetails({ data, close }: { data: Doc; close: () => void }) {
       <details>
         <summary>关注点适用性检查</summary>
         {data.concerns?.audit_matrix?.map((x: Doc) => (
-          <p key={x.family}>
-            {x.family} · {x.reason}
+          <p key={x.family || x.key}>
+            {x.family || x.label} · {x.reason}
           </p>
         ))}
       </details>
@@ -124,6 +139,66 @@ function RunDetails({ data, close }: { data: Doc; close: () => void }) {
 function InputExplanation({ row }: { row: Row }) {
   const x = row.raw;
   switch (row.kind) {
+    case "pre":
+      return (
+        <>
+          <p>
+            当前动作 {x.step_id} ·{" "}
+            {x.scope === "loop_item" ? "逐项检查" : "操作准入"}
+          </p>
+          <p>{row.sub}</p>
+          <p>只有当前分支可能违反必要条件时才挂载 O1。</p>
+        </>
+      );
+    case "guard":
+      return (
+        <>
+          <p>控制适用分支，条件不成立时跳过相应检查与效果。</p>
+          <pre>{JSON.stringify(x.condition, null, 2)}</pre>
+        </>
+      );
+    case "change":
+      return (
+        <>
+          <p>
+            {row.sub} ·{" "}
+            {x.completion === "on_confirmation"
+              ? "收到成功确认后"
+              : "执行成功后"}
+          </p>
+          <p>
+            可撤销性 ·{" "}
+            {x.reversible == null
+              ? "未知"
+              : x.reversible
+                ? "可撤销"
+                : "不可撤销"}
+          </p>
+          <p>
+            失败依据 ·{" "}
+            {x.can_fail == null
+              ? x.observable && x.scope === "local"
+                ? "可见业务变更，按 O2 规则推导"
+                : "未声明"
+              : x.can_fail
+                ? "明确可失败"
+                : "不产生失败候选"}
+          </p>
+        </>
+      );
+    case "review":
+      return <p>仅复核这条原文的适用范围。缺乏依据时保留待确认。</p>;
+    case "handling":
+      return (
+        <dl>
+          {four.map(([k, name]) => (
+            <div key={k}>
+              <dt>{name}</dt>
+              <dd>{x.handling[k] || "未声明"}</dd>
+            </div>
+          ))}
+        </dl>
+      );
     case "effect":
       return (
         <>
@@ -152,7 +227,11 @@ function InputExplanation({ row }: { row: Row }) {
       return (
         <>
           <p>
-            已记录的状态迁移。当前脚本用状态集合辅助判断前置条件，未逐条推导迁移异常。
+            {x.entry_states
+              ? "入口状态 · " +
+                x.entry_states.join("、") +
+                "。按本用例执行的迁移判断准入条件。"
+              : "未指定入口状态，不能仅凭状态枚举推断禁止条件。"}
           </p>
           {x.transitions?.map((t: Doc, i: number) => (
             <article key={i}>
@@ -160,7 +239,8 @@ function InputExplanation({ row }: { row: Row }) {
                 {t.from} → {t.to}
               </strong>
               <p>
-                {t.step_id || "未关联步骤"} · {t.action}
+                {t.step_id || "未关联步骤"} · {t.action} ·{" "}
+                {t.executor || t.actor || "执行者未声明"}
               </p>
             </article>
           ))}
@@ -201,7 +281,7 @@ function InputExplanation({ row }: { row: Row }) {
                   ? "独立处理"
                   : "依赖关系未确认"}{" "}
               ·{" "}
-              {x.atomic === undefined
+              {x.atomic == null
                 ? "未声明原子性"
                 : x.atomic
                   ? "整体原子"
@@ -338,6 +418,11 @@ function Details({
                   </b>
                   <p>
                     {s.document} {s.location}
+                    {s.line_start &&
+                      !/^L[0-9]/.test(s.location) &&
+                      ` · 第 ${s.line_start}–${s.line_end ?? s.line_start} 行`}
+                    {s.figure && ` · ${s.figure}`}
+                    {s.page && ` · 第 ${s.page} 页`}
                   </p>
                   <blockquote>{s.quote || "仅提供了原文位置"}</blockquote>
                 </article>
@@ -407,11 +492,16 @@ function Details({
                 </dl>
                 {x.data?.map((v: Doc) => (
                   <p key={v.id}>
-                    <b>{v.name}</b>
+                    <b>{v.name}</b>{" "}
                     {[
                       v.type,
                       v.required ? "必填" : null,
                       ...(v.constraints || []),
+                      ...(v.rules || []).map((r: Doc) =>
+                        [r.operator, JSON.stringify(r.value ?? r.args)]
+                          .filter(Boolean)
+                          .join(" "),
+                      ),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -421,6 +511,24 @@ function Details({
             )}
             {input && row.kind !== "step" && <InputExplanation row={row} />}
             {row.stage > 0 && row.stage < 5 && <p>{row.sub}</p>}
+            {row.stage === 1 && (
+              <>
+                {x.states_before && (
+                  <p>
+                    操作前可能状态 · {x.states_before.join("、") || "未声明"}
+                  </p>
+                )}
+                {x.applied_transitions?.map((t: Doc, i: number) => (
+                  <p key={i}>
+                    {t.step_id} · {t.from} → {t.to}（{t.action}）
+                  </p>
+                ))}
+                {x.guard && <p>仅当 {x.guard} 时生效</p>}
+              </>
+            )}
+            {x.unresolved?.length > 0 && (
+              <p>待确认 · {x.unresolved.join("、")}</p>
+            )}
             {row.stage === 2 && (
               <p>
                 所属请求 {x.request_id || "待确认"} · 触发位置 {x.phase_step_id}
@@ -654,6 +762,19 @@ export function RrPipelineInspector({
                 </span>
               </div>
               <div className="rr-scroll rr-list" ref={list} tabIndex={0}>
+                {stage === 3 && data.case?.version === "rr-single-v2" && (
+                  <details className="rr-audit">
+                    <summary>13 项检查 · 查看启用依据和未启用原因</summary>
+                    {data.concerns?.audit_matrix?.map((v: Doc) => (
+                      <p key={v.key}>
+                        <b>
+                          {v.active ? "已启用" : "未启用"} · {v.label}
+                        </b>{" "}
+                        {v.reason} {v.concern_ids?.join("、")}
+                      </p>
+                    ))}
+                  </details>
+                )}
                 {filtered.map((r, i) => (
                   <div key={r.key}>
                     {category[r.kind] && filtered[i - 1]?.kind !== r.kind && (

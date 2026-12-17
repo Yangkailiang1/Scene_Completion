@@ -1,0 +1,308 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "MINI",
+  "case_id": "UC-002",
+  "kind": "case",
+  "name": "查询商品列表",
+  "steps": [
+    {
+      "id": "R1",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "Merchant",
+      "receiver": "SYS",
+      "operation": "查询商品列表",
+      "data": [
+        {
+          "id": "Authorization",
+          "name": "Authorization",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R49"
+          ],
+          "rules": [
+            {
+              "operator": "valid",
+              "value": "有效且未过期",
+              "source_ids": [
+                "R49"
+              ]
+            },
+            {
+              "operator": "permission",
+              "value": true,
+              "source_ids": [
+                "R49"
+              ]
+            }
+          ],
+          "role": "authentication"
+        },
+        {
+          "id": "page",
+          "name": "page",
+          "required": false,
+          "type": "integer",
+          "source_ids": [
+            "R50"
+          ],
+          "rules": [
+            {
+              "operator": "gte",
+              "value": 1,
+              "source_ids": [
+                "R50"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pageSize",
+          "name": "pageSize",
+          "required": false,
+          "type": "integer",
+          "source_ids": [
+            "R51"
+          ],
+          "rules": [
+            {
+              "operator": "between",
+              "value": [
+                1,
+                100
+              ],
+              "source_ids": [
+                "R51"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "keyword",
+          "name": "keyword",
+          "required": false,
+          "type": "string",
+          "source_ids": [
+            "R52"
+          ],
+          "rules": [
+            {
+              "operator": "length",
+              "value": [
+                0,
+                30
+              ],
+              "source_ids": [
+                "R52"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "productType",
+          "name": "productType",
+          "required": false,
+          "type": "string",
+          "source_ids": [
+            "R53"
+          ],
+          "rules": [
+            {
+              "operator": "in",
+              "value": [
+                "STANDARD",
+                "SERVICE"
+              ],
+              "source_ids": [
+                "R53"
+              ]
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "R55"
+      ],
+      "feedback_required": true
+    },
+    {
+      "id": "R2",
+      "kind": "action",
+      "executor": "SYS",
+      "request_id": "R1",
+      "field_ids": [
+        "Authorization",
+        "page",
+        "pageSize",
+        "keyword",
+        "productType"
+      ],
+      "operation": "按当前merchantId过滤商品，再按productId升序、过滤条件及分页查询；不修改商品；无匹配项返回空列表。",
+      "source_ids": [
+        "R56"
+      ]
+    },
+    {
+      "id": "R3",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "R1",
+      "sender": "SYS",
+      "receiver": "Merchant",
+      "operation": "返回查询商品列表结果",
+      "data": [
+        {
+          "id": "items",
+          "name": "items"
+        },
+        {
+          "id": "total",
+          "name": "total"
+        },
+        {
+          "id": "page",
+          "name": "page"
+        },
+        {
+          "id": "pageSize",
+          "name": "pageSize"
+        }
+      ],
+      "source_ids": [
+        "R57"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R44",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L44",
+      "line_start": 44,
+      "line_end": 44,
+      "quote": "## UC-002 查询商品列表"
+    },
+    {
+      "id": "R45",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L45",
+      "line_start": 45,
+      "line_end": 45,
+      "quote": "- 目标：按当前merchantId过滤商品，再按productId升序、过滤条件及分页查询；不修改商品；无匹配项返回空列表。"
+    },
+    {
+      "id": "R46",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L46",
+      "line_start": 46,
+      "line_end": 46,
+      "quote": "- 参与者：商家、MiniMallPlatform。"
+    },
+    {
+      "id": "R47",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L47",
+      "line_start": 47,
+      "line_end": 47,
+      "quote": "- 接口：API-RR-02 GET /v1/products；source_layer=RR。"
+    },
+    {
+      "id": "R48",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L48",
+      "line_start": 48,
+      "line_end": 48,
+      "quote": "### 请求参数"
+    },
+    {
+      "id": "R49",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L49",
+      "line_start": 49,
+      "line_end": 49,
+      "quote": "- header.Authorization（必填；类型: string；Bearer凭证必须有效且未过期；调用商家必须有当前操作权限）"
+    },
+    {
+      "id": "R50",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L50",
+      "line_start": 50,
+      "line_end": 50,
+      "quote": "- query.page（可选；类型: integer；默认1；page >= 1）"
+    },
+    {
+      "id": "R51",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L51",
+      "line_start": 51,
+      "line_end": 51,
+      "quote": "- query.pageSize（可选；类型: integer；默认20；1 <= pageSize <= 100）"
+    },
+    {
+      "id": "R52",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L52",
+      "line_start": 52,
+      "line_end": 52,
+      "quote": "- query.keyword（可选；类型: string；长度 0-30）"
+    },
+    {
+      "id": "R53",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L53",
+      "line_start": 53,
+      "line_end": 53,
+      "quote": "- query.productType（可选；类型: string；枚举 {STANDARD|SERVICE}）"
+    },
+    {
+      "id": "R54",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L54",
+      "line_start": 54,
+      "line_end": 54,
+      "quote": "### 主成功场景"
+    },
+    {
+      "id": "R55",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L55",
+      "line_start": 55,
+      "line_end": 55,
+      "quote": "R1. 商家向MiniMallPlatform发送GET /v1/products（API-RR-02），按字段表传递必填及实际提供的可选参数：header.Authorization、query.page、query.pageSize、query.keyword、query.productType。"
+    },
+    {
+      "id": "R56",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L56",
+      "line_start": 56,
+      "line_end": 56,
+      "quote": "R2. MiniMallPlatform确认身份和操作权限，完成查询商品列表；按当前merchantId过滤商品，再按productId升序、过滤条件及分页查询；不修改商品；无匹配项返回空列表。"
+    },
+    {
+      "id": "R57",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L57",
+      "line_start": 57,
+      "line_end": 57,
+      "quote": "R3. MiniMallPlatform向商家返回 HTTP 200，包含items、total、page、pageSize。"
+    }
+  ],
+  "effects": [],
+  "preconditions": []
+}

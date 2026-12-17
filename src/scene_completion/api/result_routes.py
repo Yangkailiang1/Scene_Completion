@@ -50,6 +50,8 @@ def register(app, service):
         for key, fname in files.items():
             fpath = rr_dir / fname
             payload[key] = read_json(fpath) if fpath.exists() else None
+        if payload["case"]:
+            payload["version"] = payload["case"].get("version", payload["version"])
         if not payload["trace"] and payload["case"] and payload["project"]:
             from scene_completion.workflow.rr_single.trace import build_trace
 

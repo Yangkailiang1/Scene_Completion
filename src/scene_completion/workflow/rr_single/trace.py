@@ -70,8 +70,21 @@ def build_trace(data, *, historical=False):
         )
 
     inputs = [
+        ("pre", case.get("preconditions", []), "id"),
+        ("change", case.get("effects", []), "id"),
+        ("guard", case.get("guards", []), "id"),
+        ("handling", case.get("policies", []), "id"),
+        ("review", case.get("reviews", []), "id"),
         ("step", case.get("steps", []), "id"),
-        ("actor", project.get("participants", []), "id"),
+        (
+            "actor",
+            [
+                p
+                for p in project.get("participants", [])
+                if p["kind"] in ("external_actor", "external_service")
+            ],
+            "id",
+        ),
         ("effect", case.get("operation_effects", []), "step_id"),
         ("state", case.get("state_machines", []), "entity"),
         ("control", case.get("controls", []), "id"),
@@ -117,7 +130,14 @@ def build_trace(data, *, historical=False):
     facts = items("facts")
     for f in facts:
         refs = ["step:" + x for x in (f.get("request_id"), f["step_id"]) if x]
-        for kind, records, key in inputs[1:]:
+        refs.extend(f.get("refs", []))
+        if f.get("scope") == "loop_item":
+            refs.extend(
+                "control:" + ctrl["id"]
+                for ctrl in case.get("controls", [])
+                if ctrl["kind"] == "loop" and f["step_id"] in ctrl["step_ids"]
+            )
+        for kind, records, key in [] if "refs" in f else inputs:
             for obj in records:
                 sources = set(obj.get("source_ids", []))
                 if kind == "effect":
@@ -134,7 +154,7 @@ def build_trace(data, *, historical=False):
             refs,
             {"model": "llm", "review": "input"}.get(f["method"], "rule"),
             f["kind"] + "." + f["operator"],
-            f"从 {f['step_id']} 对应的正向证据提取「{f['predicate']}」",
+            f"从 {f['step_id']} 对应的正向证据提取「{f['predicate']}」" + f.get("excluded", ""),
             f["source_ids"],
             f.get("model_call_id"),
         )
@@ -179,14 +199,24 @@ def build_trace(data, *, historical=False):
         sources = [s for a in assertions for s in a.get("source_ids", [])]
         refs = ["cause:" + p["cause_id"]]
         effects = p.get("committed_effects_before_failure", [])
-        refs.extend("effect:" + e["step_id"] for e in effects)
+        refs.extend(
+            ("change:" + e["id"]) if "id" in e else ("effect:" + e["step_id"]) for e in effects
+        )
+        refs.extend(p.get("review_refs", []))
         refs.extend(
             "fact:" + f["id"]
             for f in facts
-            if f["kind"] == "handling" and set(sources).intersection(f["source_ids"])
+            if f["kind"] == "handling"
+            and (
+                f["subject"] in [x.get("policy_id") for x in assertions]
+                if "refs" in f
+                else set(sources).intersection(f["source_ids"])
+            )
         )
         why = (
-            "模型补充后续处理"
+            "模型复核原文处理范围"
+            if model and case.get("version") == "rr-single-v2"
+            else "模型补充后续处理"
             if model
             else "按原文处理约定推导"
             if sources

@@ -1,0 +1,59 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "PURCHASE",
+  "kind": "project",
+  "name": "Mini 商城 · 购买商品",
+  "participants": [
+    {
+      "id": "SYS",
+      "name": "MiniMallPlatform",
+      "kind": "system",
+      "source_ids": [
+        "R3"
+      ]
+    },
+    {
+      "id": "Customer",
+      "name": "顾客",
+      "kind": "external_actor",
+      "source_ids": [
+        "R3"
+      ]
+    },
+    {
+      "id": "LLM",
+      "name": "外部 LLM",
+      "kind": "external_service",
+      "source_ids": [
+        "R3"
+      ]
+    },
+    {
+      "id": "DB",
+      "name": "外部商品数据库",
+      "kind": "external_service",
+      "source_ids": [
+        "R3"
+      ]
+    },
+    {
+      "id": "Pay",
+      "name": "第三方支付系统",
+      "kind": "external_service",
+      "source_ids": [
+        "R3"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R3",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L3",
+      "line_start": 3,
+      "line_end": 3,
+      "quote": "本文件为 RR 演示用合成数据。顾客是外部人类 Actor，MiniMallPlatform 是被测商城，外部 LLM、外部商品数据库和第三方支付系统均独立于商城。LLM 只解析意图，商城根据商品数据库的单价和库存生成报价。"
+    }
+  ]
+}

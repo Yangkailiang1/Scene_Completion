@@ -19,6 +19,9 @@ export const methods: Record<string, string> = {
 };
 export const impacts: Record<string, string> = {
   clean: "尚无已提交效果",
+  external_confirmed: "外部执行成功，可逆性未确定",
+  local_changed: "已有本地业务变化",
+  result_unknown: "外部结果未知",
   external_irreversible: "外部操作已完成且不可逆",
   local_persisted_waiting: "本地已持久化，等待处理",
   local_rollbackable: "已有可回滚的本地变更",
@@ -33,6 +36,11 @@ export const category: Record<string, string> = {
   step: "SSD 步骤",
   actor: "外部参与者（Actor）",
   effect: "操作前置条件与效果",
+  pre: "操作前置条件",
+  change: "操作效果",
+  guard: "适用条件",
+  handling: "统一处理",
+  review: "语义复核",
   state: "状态机",
   control: "流程控制",
   decision: "决策表",
@@ -127,6 +135,48 @@ export function makeRows(d: Doc) {
         x.name,
         x.kind === "external_actor" ? "外部用户" : "外部服务",
       );
+  for (const x of c.guards || [])
+    add(
+      0,
+      "guard",
+      x.id,
+      x,
+      x.condition.field || x.id,
+      x.step_id + " · " + JSON.stringify(x.condition),
+    );
+  for (const x of c.preconditions || [])
+    add(
+      0,
+      "pre",
+      x.id,
+      x,
+      x.subject,
+      [x.step_id, x.operator, JSON.stringify(x.value), x.guard_id]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  for (const x of c.effects || [])
+    add(
+      0,
+      "change",
+      x.id,
+      x,
+      x.description,
+      [x.step_id, x.scope === "external" ? "外部" : "本地", x.guard_id]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  for (const x of c.policies || [])
+    add(
+      0,
+      "handling",
+      x.id,
+      x,
+      x.event,
+      x.step_id + " · " + Object.values(x.handling).join("，"),
+    );
+  for (const x of c.reviews || [])
+    add(0, "review", x.id, x, x.question, x.step_id);
   for (const x of c.operation_effects || [])
     add(
       0,
@@ -167,7 +217,9 @@ export function makeRows(d: Doc) {
         x.request_id,
         x.step_id === x.request_id ? null : x.step_id,
         x.subject,
-        x.field_id,
+        x.guard,
+        x.excluded,
+        x.field_id === x.subject ? null : x.field_id,
       ]
         .filter(Boolean)
         .join(" · "),

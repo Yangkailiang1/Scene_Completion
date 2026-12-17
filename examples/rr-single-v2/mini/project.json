@@ -1,0 +1,35 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "MINI",
+  "kind": "project",
+  "name": "Mini 商城 · 商品管理",
+  "participants": [
+    {
+      "id": "SYS",
+      "name": "MiniMallPlatform",
+      "kind": "system",
+      "source_ids": [
+        "R6"
+      ]
+    },
+    {
+      "id": "Merchant",
+      "name": "商家",
+      "kind": "external_actor",
+      "source_ids": [
+        "R6"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R6",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L6",
+      "line_start": 6,
+      "line_end": 6,
+      "quote": "- 商家是人类外部Actor。MiniMallPlatform是被测平台的统一系统边界与对外入口。"
+    }
+  ]
+}

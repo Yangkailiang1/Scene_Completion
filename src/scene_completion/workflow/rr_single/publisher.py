@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from scene_completion.application.project_service import Workbench
 from scene_completion.application.ssd_revision_service import publish as publish_case
 from scene_completion.domain.concern_registry import default_registry
 from scene_completion.infrastructure.storage import fingerprint, write_json
+from scene_completion.workflow.rr_single import rr_v2
 from scene_completion.workflow.rr_single.stages import (
     CONCERN_LABELS,
     canonical_json_bytes,
@@ -64,9 +66,14 @@ def build_registry(concerns_doc: dict[str, Any]) -> dict[str, Any]:
     for defn in reg["definitions"].values():
         defn["enabled"] = False
     base = deepcopy(reg["definitions"]["service.base.request_data"])
-    used_keys = {c["key"] for c in concerns_doc["concerns"]} | set(CONCERN_LABELS.keys())
+    labels = (
+        {k: v[0] for k, v in rr_v2.RULES.items()}
+        if concerns_doc.get("version") == rr_v2.VERSION
+        else CONCERN_LABELS
+    )
+    used_keys = {c["key"] for c in concerns_doc["concerns"]} | set(labels)
     for key in sorted(used_keys):
-        label = CONCERN_LABELS.get(key, key)
+        label = labels.get(key, key)
         reg["definitions"][key] = {
             **deepcopy(base),
             "key": key,
@@ -424,7 +431,62 @@ def publish_to_workbench(
     model_summary: dict[str, Any],
     include_existing: bool = True,
 ) -> dict[str, Any]:
-    """Create a workbench project containing both full 00->07 rr-single-v1 artifacts and ssd-case-v1 view."""
+    """Publish one case or all completed cases belonging to one input project."""
+    root = Path(input_dir) / "cases"
+    ids = (
+        sorted(p.name for p in root.iterdir() if (p / "case.json").is_file())
+        if case_id == "all"
+        else [case_id]
+    )
+    if not ids or any(Path(cid).name != cid or cid in (".", "..", "") for cid in ids):
+        raise ValueError("未找到合法用例")
+
+    def initialize(proj_root: Path) -> dict[str, Any]:
+        index = None
+        registry = None
+        for cid in ids:
+            folder = Path(run_dir) / cid
+            meta = (
+                json.loads((folder / "run-meta.json").read_text(encoding="utf-8"))
+                if case_id == "all"
+                else model_summary
+            )
+            entry, reg = _prepare_case(
+                input_dir,
+                run_dir,
+                cid,
+                meta,
+                include_existing if case_id != "all" else (folder / "07-diff.json").is_file(),
+            )(proj_root)
+            if index is None:
+                index, registry = entry, reg
+            else:
+                index["cases"].extend(entry["cases"])
+                for key, v in reg["definitions"].items():
+                    if v["enabled"]:
+                        registry["definitions"][key] = v
+        registry["hash"] = fingerprint({k: v for k, v in registry.items() if k != "hash"})
+        write_json(proj_root / "run" / "registry_override.json", registry)
+        write_json(proj_root / "rr-single" / "index.json", index)
+        return {"case_count": len(ids)}
+
+    service = Workbench(data_dir)
+    try:
+        return service.create(
+            {"name": project_name, "supplied_only_default": True, "case_ids": ids},
+            initialize=initialize,
+        )
+    finally:
+        service.pool.shutdown(wait=False)
+
+
+def _prepare_case(
+    input_dir: Path,
+    run_dir: Path,
+    case_id: str,
+    model_summary: dict[str, Any],
+    include_existing: bool,
+) -> Callable:
     input_dir = Path(input_dir)
     run_dir = Path(run_dir)
     project = json.loads((input_dir / "project.json").read_text(encoding="utf-8"))
@@ -484,7 +546,8 @@ def publish_to_workbench(
             "diff": diff_doc,
             "run_meta": model_summary,
         },
-        historical=generated_doc.get("rule_version") != "rr-single-rules-v1.1",
+        historical=generated_doc.get("rule_version")
+        not in ("rr-single-rules-v1.1", "rr-single-rules-v2"),
     )
     spec_docs: list[dict[str, str]] = []
     specs_dir = input_dir / "specs"
@@ -523,8 +586,7 @@ def publish_to_workbench(
         model_summary=model_summary,
     )
 
-    def initialize(proj_root: Path) -> dict[str, Any]:
-        write_json(proj_root / "run" / "registry_override.json", bundle["registry"])
+    def initialize(proj_root: Path):
         rr_dir = proj_root / "rr-single" / case_id
         rr_dir.mkdir(parents=True, exist_ok=True)
         write_json(rr_dir / "00-project.json", project)
@@ -542,34 +604,24 @@ def publish_to_workbench(
             write_json(rr_dir / "07-diff.json", diff_doc)
         write_json(rr_dir / "run-meta.json", model_summary)
         write_json(rr_dir / "trace.json", trace)
-        write_json(
-            proj_root / "rr-single" / "index.json",
-            {
-                "version": "rr-single-v1",
-                "project_id": project["project_id"],
-                "name": project.get("name", project["project_id"]),
-                "cases": [
-                    {
-                        "case_id": case_id,
-                        "name": case["name"],
-                        "scenarios": len(generated_doc["scenarios"]),
-                        "causes": len(causes_doc["causes"]),
-                        "concerns": len(concerns_doc["concerns"]),
-                        "existing_e": len(existing["exceptions"]) if existing else 0,
-                        "diff_summary": diff_doc["summary"] if diff_doc else None,
-                        "model_summary": model_summary,
-                    }
-                ],
-            },
-        )
+        entry = {
+            "version": case["version"],
+            "project_id": project["project_id"],
+            "name": project.get("name", project["project_id"]),
+            "cases": [
+                {
+                    "case_id": case_id,
+                    "name": case["name"],
+                    "scenarios": len(generated_doc["scenarios"]),
+                    "causes": len(causes_doc["causes"]),
+                    "concerns": len(concerns_doc["concerns"]),
+                    "existing_e": len(existing["exceptions"]) if existing else 0,
+                    "diff_summary": diff_doc["summary"] if diff_doc else None,
+                    "model_summary": model_summary,
+                }
+            ],
+        }
         publish_case(proj_root, bundle)
-        return {"case_count": 1}
+        return entry, bundle["registry"]
 
-    service = Workbench(data_dir)
-    try:
-        return service.create(
-            {"name": project_name, "supplied_only_default": True, "case_ids": [case_id]},
-            initialize=initialize,
-        )
-    finally:
-        service.pool.shutdown(wait=False)
+    return initialize

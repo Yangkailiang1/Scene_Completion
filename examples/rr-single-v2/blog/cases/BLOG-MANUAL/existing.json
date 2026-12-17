@@ -1,0 +1,38 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "BLOG",
+  "kind": "existing",
+  "case_id": "BLOG-MANUAL",
+  "complete": true,
+  "sources": [
+    {
+      "id": "R10",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L10",
+      "line_start": 10,
+      "line_end": 10,
+      "quote": "手动模式下已发布博客直接修改时，系统提示请先撤回，拒绝修改，原文不变，作者自行撤回后重试。"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "E1",
+      "step_id": "S3",
+      "condition": "已发布时直接更新",
+      "expected": "手动模式下已发布博客直接修改时，系统提示请先撤回，拒绝修改，原文不变，作者自行撤回后重试。",
+      "subject": "博客状态",
+      "operator": "eq",
+      "value": "DRAFT",
+      "handling": {
+        "response": "提示请先撤回",
+        "flow": "拒绝修改",
+        "state": "原文不变",
+        "recovery": "自行撤回后重试"
+      },
+      "source_ids": [
+        "R10"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,666 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "PURCHASE",
+  "kind": "case",
+  "case_id": "UC-006",
+  "name": "购买商品",
+  "steps": [
+    {
+      "id": "S1",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "Customer",
+      "receiver": "SYS",
+      "operation": "提交购买需求",
+      "data": [
+        {
+          "id": "intent",
+          "name": "intent",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R14"
+          ],
+          "rules": [
+            {
+              "operator": "length",
+              "value": [
+                1,
+                200
+              ],
+              "source_ids": [
+                "R14"
+              ]
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "R21"
+      ]
+    },
+    {
+      "id": "S2",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "SYS",
+      "receiver": "LLM",
+      "operation": "解析购买意图",
+      "data": [
+        {
+          "id": "intent",
+          "name": "intent"
+        },
+        {
+          "id": "responseSchema",
+          "name": "responseSchema"
+        }
+      ],
+      "source_ids": [
+        "R22"
+      ]
+    },
+    {
+      "id": "S3",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "S2",
+      "sender": "LLM",
+      "receiver": "SYS",
+      "operation": "返回解析结果",
+      "data": [
+        {
+          "id": "productName",
+          "name": "productName",
+          "type": "string",
+          "required": true,
+          "source_ids": [
+            "R23"
+          ]
+        },
+        {
+          "id": "color",
+          "name": "color",
+          "type": "string",
+          "required": true,
+          "source_ids": [
+            "R23"
+          ]
+        },
+        {
+          "id": "size",
+          "name": "size",
+          "type": "string",
+          "required": true,
+          "source_ids": [
+            "R23"
+          ]
+        },
+        {
+          "id": "quantity",
+          "name": "quantity",
+          "type": "integer",
+          "required": true,
+          "source_ids": [
+            "R23"
+          ]
+        }
+      ],
+      "source_ids": [
+        "R23"
+      ]
+    },
+    {
+      "id": "S4",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "SYS",
+      "receiver": "DB",
+      "operation": "查询商品",
+      "data": [
+        {
+          "id": "productName",
+          "name": "productName"
+        },
+        {
+          "id": "color",
+          "name": "color"
+        },
+        {
+          "id": "size",
+          "name": "size"
+        }
+      ],
+      "source_ids": [
+        "R24",
+        "R33"
+      ],
+      "requires_result": true
+    },
+    {
+      "id": "S5",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "S4",
+      "sender": "DB",
+      "receiver": "SYS",
+      "operation": "返回商品信息",
+      "data": [
+        {
+          "id": "productName",
+          "name": "productName"
+        },
+        {
+          "id": "color",
+          "name": "color"
+        },
+        {
+          "id": "size",
+          "name": "size"
+        },
+        {
+          "id": "sku",
+          "name": "sku"
+        },
+        {
+          "id": "unitPrice",
+          "name": "unitPrice"
+        },
+        {
+          "id": "availableStock",
+          "name": "availableStock"
+        }
+      ],
+      "source_ids": [
+        "R25"
+      ]
+    },
+    {
+      "id": "S6",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "S1",
+      "sender": "SYS",
+      "receiver": "Customer",
+      "operation": "展示订单摘要",
+      "data": [
+        {
+          "id": "quoteId",
+          "name": "quoteId"
+        },
+        {
+          "id": "productName",
+          "name": "productName"
+        },
+        {
+          "id": "color",
+          "name": "color"
+        },
+        {
+          "id": "size",
+          "name": "size"
+        },
+        {
+          "id": "sku",
+          "name": "sku"
+        },
+        {
+          "id": "quantity",
+          "name": "quantity"
+        },
+        {
+          "id": "unitPrice",
+          "name": "unitPrice"
+        },
+        {
+          "id": "amount",
+          "name": "amount"
+        }
+      ],
+      "source_ids": [
+        "R26"
+      ]
+    },
+    {
+      "id": "S7",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "Customer",
+      "receiver": "SYS",
+      "operation": "确认购买",
+      "data": [
+        {
+          "id": "quoteId",
+          "name": "quoteId",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R15"
+          ],
+          "rules": []
+        },
+        {
+          "id": "quantity",
+          "name": "quantity",
+          "required": true,
+          "type": "integer",
+          "source_ids": [
+            "R16"
+          ],
+          "rules": [
+            {
+              "operator": "gte",
+              "value": 1,
+              "source_ids": [
+                "R16"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "addressId",
+          "name": "addressId",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R17"
+          ],
+          "rules": []
+        },
+        {
+          "id": "paymentMethod",
+          "name": "paymentMethod",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R18"
+          ],
+          "rules": [
+            {
+              "operator": "in",
+              "value": [
+                "CARD",
+                "WALLET"
+              ],
+              "source_ids": [
+                "R18"
+              ]
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "R27"
+      ]
+    },
+    {
+      "id": "S8",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "SYS",
+      "receiver": "Pay",
+      "operation": "提交支付",
+      "data": [
+        {
+          "id": "orderId",
+          "name": "orderId"
+        },
+        {
+          "id": "amount",
+          "name": "amount"
+        },
+        {
+          "id": "paymentMethod",
+          "name": "paymentMethod"
+        }
+      ],
+      "source_ids": [
+        "R28"
+      ]
+    },
+    {
+      "id": "S9",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "S8",
+      "sender": "Pay",
+      "receiver": "SYS",
+      "operation": "返回支付结果",
+      "data": [
+        {
+          "id": "orderId",
+          "name": "orderId"
+        },
+        {
+          "id": "transactionId",
+          "name": "transactionId"
+        },
+        {
+          "id": "payStatus",
+          "name": "支付状态",
+          "rules": [
+            {
+              "operator": "failure_in",
+              "value": [
+                "FAILED"
+              ],
+              "source_ids": [
+                "R29"
+              ]
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "R29"
+      ]
+    },
+    {
+      "id": "S10",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "S7",
+      "sender": "SYS",
+      "receiver": "Customer",
+      "operation": "返回购买结果",
+      "data": [
+        {
+          "id": "orderId",
+          "name": "orderId"
+        },
+        {
+          "id": "status",
+          "name": "status"
+        },
+        {
+          "id": "payStatus",
+          "name": "payStatus"
+        }
+      ],
+      "source_ids": [
+        "R30"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R14",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L14",
+      "line_start": 14,
+      "line_end": 14,
+      "quote": "- body.intent（必填；类型: string；长度 1-200）"
+    },
+    {
+      "id": "R15",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L15",
+      "line_start": 15,
+      "line_end": 15,
+      "quote": "- body.quoteId（必填；类型: string）"
+    },
+    {
+      "id": "R16",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L16",
+      "line_start": 16,
+      "line_end": 16,
+      "quote": "- body.quantity（必填；类型: integer；quantity >= 1；不得超过可用库存）"
+    },
+    {
+      "id": "R17",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L17",
+      "line_start": 17,
+      "line_end": 17,
+      "quote": "- body.addressId（必填；类型: string）"
+    },
+    {
+      "id": "R18",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L18",
+      "line_start": 18,
+      "line_end": 18,
+      "quote": "- body.paymentMethod（必填；类型: string；枚举 {CARD|WALLET}）"
+    },
+    {
+      "id": "R21",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L21",
+      "line_start": 21,
+      "line_end": 21,
+      "quote": "S1. （API-RR-06-01）顾客向 MiniMallPlatform 提交购买需求，body.intent 为“我想买两件蓝色 M 码的 T 恤”。"
+    },
+    {
+      "id": "R22",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L22",
+      "line_start": 22,
+      "line_end": 22,
+      "quote": "S2. （API-RR-06-02）MiniMallPlatform 向外部 LLM 发送购买需求文本和目标 JSON 格式，请求解析购买意图。"
+    },
+    {
+      "id": "R23",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L23",
+      "line_start": 23,
+      "line_end": 23,
+      "quote": "S3. （API-RR-06-02）外部 LLM 向 MiniMallPlatform 返回 JSON，必填字段为商品名称、颜色、尺码、数量。商品名称、颜色、尺码为字符串，数量为整数。本例为 T 恤、蓝色、M、2。"
+    },
+    {
+      "id": "R24",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L24",
+      "line_start": 24,
+      "line_end": 24,
+      "quote": "S4. （API-RR-06-05）MiniMallPlatform 向外部商品数据库查询符合商品名称、颜色、尺码的商品及可用库存。"
+    },
+    {
+      "id": "R25",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L25",
+      "line_start": 25,
+      "line_end": 25,
+      "quote": "S5. （API-RR-06-05）外部商品数据库向 MiniMallPlatform 返回商品名称、颜色、尺码、SKU、单价和可用库存。本例单价 99 元，库存 8 件。"
+    },
+    {
+      "id": "R26",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L26",
+      "line_start": 26,
+      "line_end": 26,
+      "quote": "S6. （API-RR-06-01）MiniMallPlatform 向顾客展示订单摘要，包含报价编号、商品名称、颜色、尺码、SKU、数量、单价及应付金额。本例共 2 件，应付 198 元。"
+    },
+    {
+      "id": "R27",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L27",
+      "line_start": 27,
+      "line_end": 27,
+      "quote": "S7. （API-RR-06-03）顾客向 MiniMallPlatform 确认购买，提交报价编号、购买数量、地址编号和支付方式。商城校验后按确认的报价创建待支付订单。"
+    },
+    {
+      "id": "R28",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L28",
+      "line_start": 28,
+      "line_end": 28,
+      "quote": "S8. （API-RR-06-04）MiniMallPlatform 向第三方支付系统提交订单编号、应付金额和支付方式，发起支付。"
+    },
+    {
+      "id": "R29",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L29",
+      "line_start": 29,
+      "line_end": 29,
+      "quote": "S9. （API-RR-06-04）第三方支付系统向 MiniMallPlatform 返回订单编号、支付流水号和支付状态。支付状态 SUCCESS 表示成功，FAILED 表示失败，失败原因可为余额不足或支付被拒绝。"
+    },
+    {
+      "id": "R30",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L30",
+      "line_start": 30,
+      "line_end": 30,
+      "quote": "S10. （API-RR-06-03）MiniMallPlatform 向顾客返回购买结果，包含订单编号、订单状态和支付结果。"
+    },
+    {
+      "id": "R33",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L33",
+      "line_start": 33,
+      "line_end": 33,
+      "quote": "- 数据库必须可用"
+    },
+    {
+      "id": "R34",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L34",
+      "line_start": 34,
+      "line_end": 34,
+      "quote": "- 统一处理（输入校验）[API-RR-06-01]：提示购买需求校验失败及具体原因；不执行商品查询；返回需求输入步骤"
+    },
+    {
+      "id": "R35",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L35",
+      "line_start": 35,
+      "line_end": 35,
+      "quote": "- 统一处理（输入校验）[API-RR-06-03]：提示订单校验失败及具体原因；不创建订单；返回订单确认步骤"
+    },
+    {
+      "id": "R36",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L36",
+      "line_start": 36,
+      "line_end": 36,
+      "quote": "- 统一处理（字段约束）[API-RR-06-03]：提示订单校验失败及具体原因；不创建订单；返回订单确认步骤"
+    },
+    {
+      "id": "R37",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L37",
+      "line_start": 37,
+      "line_end": 37,
+      "quote": "- 统一处理（LLM 响应解析）：提示解析失败；停止本次查询；返回需求输入步骤，请顾客重新描述"
+    },
+    {
+      "id": "R38",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L38",
+      "line_start": 38,
+      "line_end": 38,
+      "quote": "- 统一处理（支付结果）：提示支付失败；保留待支付订单；允许顾客重试支付"
+    }
+  ],
+  "preconditions": [
+    {
+      "id": "stock",
+      "step_id": "S7",
+      "subject": "购买数量",
+      "operator": "lte",
+      "value": {
+        "field": "可用库存"
+      },
+      "source_ids": [
+        "R16"
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "id": "order",
+      "step_id": "S7",
+      "target": "Order",
+      "description": "创建待支付订单",
+      "order": 1,
+      "scope": "local",
+      "completion": "on_success",
+      "reversible": null,
+      "can_fail": null,
+      "observable": true,
+      "source_ids": [
+        "R27"
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "id": "H34validation",
+      "step_id": "S1",
+      "event": "validation",
+      "source_ids": [
+        "R34"
+      ],
+      "handling": {
+        "response": "提示购买需求校验失败及具体原因",
+        "flow": "不执行商品查询",
+        "recovery": "返回需求输入步骤"
+      }
+    },
+    {
+      "id": "H35validation",
+      "step_id": "S7",
+      "event": "validation",
+      "source_ids": [
+        "R35"
+      ],
+      "handling": {
+        "response": "提示订单校验失败及具体原因",
+        "state": "不创建订单",
+        "recovery": "返回订单确认步骤"
+      }
+    },
+    {
+      "id": "H37unparseable",
+      "step_id": "S3",
+      "event": "unparseable",
+      "source_ids": [
+        "R37"
+      ],
+      "handling": {
+        "response": "提示解析失败",
+        "flow": "停止本次查询",
+        "recovery": "返回需求输入步骤，请顾客重新描述"
+      }
+    },
+    {
+      "id": "H38rejected",
+      "step_id": "S9",
+      "event": "rejected",
+      "source_ids": [
+        "R38"
+      ],
+      "handling": {
+        "response": "提示支付失败",
+        "state": "保留待支付订单",
+        "recovery": "允许顾客重试支付"
+      }
+    }
+  ]
+}

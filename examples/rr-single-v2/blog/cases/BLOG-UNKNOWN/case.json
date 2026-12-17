@@ -1,0 +1,176 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "BLOG",
+  "case_id": "BLOG-UNKNOWN",
+  "kind": "case",
+  "name": "更新博客 · 撤回主体未明确",
+  "steps": [
+    {
+      "id": "S1",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "Author",
+      "receiver": "SYS",
+      "operation": "提交修改",
+      "data": [
+        {
+          "id": "blogId",
+          "name": "博客编号",
+          "type": "string",
+          "required": true,
+          "source_ids": [
+            "R4"
+          ]
+        },
+        {
+          "id": "content",
+          "name": "文章内容",
+          "type": "string",
+          "required": true,
+          "source_ids": [
+            "R4"
+          ]
+        }
+      ],
+      "source_ids": [
+        "R4"
+      ],
+      "feedback_required": true
+    },
+    {
+      "id": "S3",
+      "kind": "action",
+      "executor": "SYS",
+      "request_id": "S1",
+      "field_ids": [],
+      "operation": "检查状态并更新文章内容",
+      "source_ids": [
+        "R6"
+      ]
+    },
+    {
+      "id": "S4",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "S1",
+      "sender": "SYS",
+      "receiver": "Author",
+      "operation": "返回修改成功",
+      "data": [],
+      "source_ids": [
+        "R7"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R3",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L3",
+      "line_start": 3,
+      "line_end": 3,
+      "quote": "仅有 DRAFT 和 PUBLISHED 两种状态，两者均可提交申请。只有 DRAFT 可以直接执行修改。"
+    },
+    {
+      "id": "R4",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L4",
+      "line_start": 4,
+      "line_end": 4,
+      "quote": "S1 作者提交博客编号和内容，均必填字符串。"
+    },
+    {
+      "id": "R6",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L6",
+      "line_start": 6,
+      "line_end": 6,
+      "quote": "S3 博客系统检查状态后写入文章内容。"
+    },
+    {
+      "id": "R7",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L7",
+      "line_start": 7,
+      "line_end": 7,
+      "quote": "S4 系统向作者返回修改成功。"
+    },
+    {
+      "id": "R9",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L9",
+      "line_start": 9,
+      "line_end": 9,
+      "quote": "更新已发布的博客前先撤回。"
+    }
+  ],
+  "state_machines": [
+    {
+      "entity": "Blog",
+      "states": [
+        "DRAFT",
+        "PUBLISHED"
+      ],
+      "entry_states": [
+        "DRAFT",
+        "PUBLISHED"
+      ],
+      "domain_complete": true,
+      "source_ids": [
+        "R3",
+        "R9"
+      ],
+      "transitions": []
+    }
+  ],
+  "preconditions": [],
+  "effects": [
+    {
+      "id": "edit",
+      "step_id": "S3",
+      "target": "Blog",
+      "description": "更新博客内容",
+      "order": 1,
+      "scope": "local",
+      "completion": "on_success",
+      "reversible": null,
+      "can_fail": null,
+      "observable": true,
+      "source_ids": [
+        "R6"
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "id": "author",
+      "step_id": "S3",
+      "question": "原文是否明确由作者自行撤回，因而已发布状态直接修改会被拒绝？只根据引文判断。",
+      "source_ids": [
+        "R3",
+        "R9"
+      ],
+      "alternatives": [
+        {
+          "id": "draft",
+          "step_id": "S3",
+          "subject": "博客状态",
+          "operator": "eq",
+          "value": "DRAFT",
+          "source_ids": [
+            "R3",
+            "R9"
+          ],
+          "attribute": "Blog.status",
+          "entity": "Blog"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,315 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "MINI",
+  "case_id": "UC-001",
+  "kind": "case",
+  "name": "创建商品",
+  "steps": [
+    {
+      "id": "R1",
+      "kind": "interaction",
+      "direction": "request",
+      "parent_id": null,
+      "sender": "Merchant",
+      "receiver": "SYS",
+      "operation": "创建商品",
+      "data": [
+        {
+          "id": "Authorization",
+          "name": "Authorization",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R21"
+          ],
+          "rules": [
+            {
+              "operator": "valid",
+              "value": "有效且未过期",
+              "source_ids": [
+                "R21"
+              ]
+            },
+            {
+              "operator": "permission",
+              "value": true,
+              "source_ids": [
+                "R21"
+              ]
+            }
+          ],
+          "role": "authentication"
+        },
+        {
+          "id": "name",
+          "name": "name",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R22"
+          ],
+          "rules": [
+            {
+              "operator": "length",
+              "value": [
+                1,
+                50
+              ],
+              "source_ids": [
+                "R22"
+              ]
+            },
+            {
+              "operator": "unique",
+              "value": "同一商家",
+              "source_ids": [
+                "R27"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "productType",
+          "name": "productType",
+          "required": true,
+          "type": "string",
+          "source_ids": [
+            "R23"
+          ],
+          "rules": [
+            {
+              "operator": "in",
+              "value": [
+                "STANDARD",
+                "SERVICE"
+              ],
+              "source_ids": [
+                "R23"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "price",
+          "name": "price",
+          "required": true,
+          "type": "number",
+          "source_ids": [
+            "R24"
+          ],
+          "rules": [
+            {
+              "operator": "between",
+              "value": [
+                0,
+                10000
+              ],
+              "source_ids": [
+                "R24"
+              ]
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "R26"
+      ],
+      "feedback_required": true
+    },
+    {
+      "id": "R2",
+      "kind": "action",
+      "executor": "SYS",
+      "request_id": "R1",
+      "field_ids": [
+        "Authorization",
+        "name",
+        "productType",
+        "price"
+      ],
+      "operation": "创建草稿商品；数据库事务实施同商家名称唯一性，生成productId，status=DRAFT、version=1。",
+      "source_ids": [
+        "R27"
+      ]
+    },
+    {
+      "id": "R3",
+      "kind": "interaction",
+      "direction": "return",
+      "parent_id": "R1",
+      "sender": "SYS",
+      "receiver": "Merchant",
+      "operation": "返回创建商品结果",
+      "data": [
+        {
+          "id": "productId",
+          "name": "productId"
+        },
+        {
+          "id": "merchantId",
+          "name": "merchantId"
+        },
+        {
+          "id": "name",
+          "name": "name"
+        },
+        {
+          "id": "productType",
+          "name": "productType"
+        },
+        {
+          "id": "price",
+          "name": "price"
+        },
+        {
+          "id": "status",
+          "name": "status"
+        },
+        {
+          "id": "version",
+          "name": "version"
+        }
+      ],
+      "source_ids": [
+        "R28"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R16",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L16",
+      "line_start": 16,
+      "line_end": 16,
+      "quote": "## UC-001 创建商品"
+    },
+    {
+      "id": "R17",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L17",
+      "line_start": 17,
+      "line_end": 17,
+      "quote": "- 目标：创建草稿商品；数据库事务实施同商家名称唯一性，生成productId，status=DRAFT、version=1。"
+    },
+    {
+      "id": "R18",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L18",
+      "line_start": 18,
+      "line_end": 18,
+      "quote": "- 参与者：商家、MiniMallPlatform。"
+    },
+    {
+      "id": "R19",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L19",
+      "line_start": 19,
+      "line_end": 19,
+      "quote": "- 接口：API-RR-01 POST /v1/products；source_layer=RR。"
+    },
+    {
+      "id": "R20",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L20",
+      "line_start": 20,
+      "line_end": 20,
+      "quote": "### 请求参数"
+    },
+    {
+      "id": "R21",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L21",
+      "line_start": 21,
+      "line_end": 21,
+      "quote": "- header.Authorization（必填；类型: string；Bearer凭证必须有效且未过期；调用商家必须有当前操作权限）"
+    },
+    {
+      "id": "R22",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L22",
+      "line_start": 22,
+      "line_end": 22,
+      "quote": "- body.name（必填；类型: string；长度 1-50）"
+    },
+    {
+      "id": "R23",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L23",
+      "line_start": 23,
+      "line_end": 23,
+      "quote": "- body.productType（必填；类型: string；枚举 {STANDARD|SERVICE}）"
+    },
+    {
+      "id": "R24",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L24",
+      "line_start": 24,
+      "line_end": 24,
+      "quote": "- body.price（必填；类型: number；0 <= price <= 10000）"
+    },
+    {
+      "id": "R25",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L25",
+      "line_start": 25,
+      "line_end": 25,
+      "quote": "### 主成功场景"
+    },
+    {
+      "id": "R26",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L26",
+      "line_start": 26,
+      "line_end": 26,
+      "quote": "R1. 商家向MiniMallPlatform发送POST /v1/products（API-RR-01），按字段表传递必填及实际提供的可选参数：header.Authorization、body.name、body.productType、body.price。"
+    },
+    {
+      "id": "R27",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L27",
+      "line_start": 27,
+      "line_end": 27,
+      "quote": "R2. MiniMallPlatform确认身份和操作权限，完成创建商品；创建草稿商品；数据库事务实施同商家名称唯一性，生成productId，status=DRAFT、version=1。"
+    },
+    {
+      "id": "R28",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L28",
+      "line_start": 28,
+      "line_end": 28,
+      "quote": "R3. MiniMallPlatform向商家返回 HTTP 201，包含productId、merchantId、name、productType、price、status、version。"
+    }
+  ],
+  "effects": [
+    {
+      "id": "write",
+      "step_id": "R2",
+      "target": "Product",
+      "description": "创建商品",
+      "order": 1,
+      "scope": "local",
+      "completion": "on_success",
+      "reversible": null,
+      "can_fail": null,
+      "observable": true,
+      "source_ids": [
+        "R27"
+      ]
+    }
+  ],
+  "preconditions": []
+}

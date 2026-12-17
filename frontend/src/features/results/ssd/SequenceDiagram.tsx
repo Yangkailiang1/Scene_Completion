@@ -57,7 +57,11 @@ export function SequenceDiagram({
       );
 
   return (
-    <section className="ssd-sequence" data-expanded={expanded}>
+    <section
+      className="ssd-sequence"
+      data-expanded={expanded}
+      data-rr={numbers.size > 0}
+    >
       <button
         type="button"
         className="ssd-sequence-toggle"
@@ -177,7 +181,9 @@ export function SequenceDiagram({
                             ? " "
                             : ". "}
                           {timeout
-                            ? "等待" + step.sender.name + "响应超时"
+                            ? step.operation.name.includes("预期应答缺失")
+                              ? step.operation.name
+                              : "等待" + step.sender.name + "响应超时"
                             : step.operation.name || "未命名操作"}
                           {step.rr_anchor_mode === "derived_return" && (
                             <span className="rr-seq-branch-tag">

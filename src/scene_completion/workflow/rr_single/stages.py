@@ -10,6 +10,8 @@ from typing import Any
 from scene_completion.workflow.rr_single.food_demo import demo_path
 from scene_completion.workflow.rr_single.llm_helper import EcnuJsonRunner
 
+from . import rr_v2 as v2
+
 VERSION = "rr-single-v1"
 RULE_VERSION = "rr-single-rules-v1.1"
 POLICY_VERSION = "rr-single-policy-v1.1"
@@ -135,6 +137,8 @@ def stage_facts(
     run_id: str,
     llm: EcnuJsonRunner | None = None,
 ) -> dict[str, Any]:
+    if case.get("version") == v2.VERSION:
+        return v2.facts(project, case, run_id, llm)
     part_by_id = {p["id"]: p for p in project["participants"]}
     step_by_id, _ = _step_index(case)
     primary_req = _primary_external_request(case, part_by_id)
@@ -595,6 +599,8 @@ def stage_anchors(
     *,
     run_id: str,
 ) -> dict[str, Any]:
+    if case.get("version") == v2.VERSION:
+        return v2.anchors(project, case, facts_doc, run_id)
     part_by_id = {p["id"]: p for p in project["participants"]}
     step_by_id, _ = _step_index(case)
     primary_req = _primary_external_request(case, part_by_id)
@@ -859,6 +865,8 @@ def stage_concerns(
     *,
     run_id: str,
 ) -> dict[str, Any]:
+    if case.get("version") == v2.VERSION:
+        return v2.concerns(case, facts_doc, anchors_doc, run_id)
     fact_by_id = {f["id"]: f for f in facts_doc["facts"]}
     concerns: list[dict[str, Any]] = []
     by_key: dict[tuple[str, str], dict[str, Any]] = {}
@@ -954,6 +962,8 @@ def stage_causes(
     *,
     run_id: str,
 ) -> dict[str, Any]:
+    if case.get("version") == v2.VERSION:
+        return v2.causes(case, facts_doc, concerns_doc, run_id)
     fact_by_id = {f["id"]: f for f in facts_doc["facts"]}
     causes: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
@@ -1346,6 +1356,8 @@ def stage_paths(
     run_id: str,
     llm: EcnuJsonRunner | None = None,
 ) -> dict[str, Any]:
+    if case.get("version") == v2.VERSION:
+        return v2.paths(project, case, causes_doc, run_id, llm)
     paths: list[dict[str, Any]] = []
     pending = list(causes_doc.get("pending", []))
     llm_candidates: list[dict[str, Any]] = []
@@ -1590,6 +1602,39 @@ def stage_generate(
             }
         )
 
+        if case.get("version") == v2.VERSION:
+            scene = scenarios[-1]
+            scene["handling"] = {k: first[k] for k in v2.HANDLING}
+            scene["unresolved"] = list(
+                dict.fromkeys(v for row in g_paths for v in row["unresolved"])
+            )
+            if any(row[k]["origin"] != "explicit" for row in g_paths for k in v2.HANDLING):
+                scene["handling_origin"] = "default_policy"
+            event = cause_by_id[first["cause_id"]]["event"]
+            if event in ("rejected", "unparseable", "unavailable"):
+                scene["title"] = (
+                    participants[anchor["sender"]]
+                    + {
+                        "unavailable": "不可用",
+                        "rejected": "返回失败",
+                        "unparseable": "响应解析失败",
+                    }[event]
+                )
+            elif v2.EXEC in c_keys:
+                scene["title"] = "操作执行失败 · " + next(
+                    s["operation"] for s in case["steps"] if s["id"] == anchor["phase_step_id"]
+                )
+            elif v2.PRE in c_keys and len(c_keys) == 1:
+                scene["title"] = "操作前置条件不满足"
+            elif v2.PRE in c_keys:
+                scene["title"] = "输入与资格校验失败"
+            variants = {cause_by_id[cid]["variant"] for cid in cause_ids}
+            if len(variants) == 1:
+                scene["title"] = {"first": "首项", "middle": "批次中途", "item": "单项"}.get(
+                    next(iter(variants)), ""
+                ) + scene["title"]
+            if impact != "clean":
+                scene["level"] = "L2"
     snapshot = {
         "project_sha256": sha256_bytes(canonical_json_bytes(project)),
         "case_sha256": sha256_bytes(canonical_json_bytes(case)),
@@ -1601,13 +1646,15 @@ def stage_generate(
     }
 
     return {
-        "version": VERSION,
+        "version": case.get("version", VERSION),
         "kind": "generated",
         "project_id": project["project_id"],
         "case_id": case["case_id"],
         "run_id": run_id,
-        "rule_version": RULE_VERSION,
-        "policy_version": POLICY_VERSION,
+        "rule_version": "rr-single-rules-v2" if case.get("version") == v2.VERSION else RULE_VERSION,
+        "policy_version": "rr-single-policy-v2"
+        if case.get("version") == v2.VERSION
+        else POLICY_VERSION,
         "scenarios": scenarios,
         "snapshot": snapshot,
         "pending": pending,
@@ -1666,6 +1713,10 @@ def stage_diff(
     run_id: str,
     llm: EcnuJsonRunner | None = None,
 ) -> dict[str, Any]:
+    if generated_doc.get("version") == v2.VERSION:
+        return v2.compare(
+            generated_doc, causes_doc, existing_doc, generated_bytes, existing_bytes, run_id, llm
+        )
     gen_sha = sha256_bytes(generated_bytes or canonical_json_bytes(generated_doc))
     ex_sha = sha256_bytes(existing_bytes or canonical_json_bytes(existing_doc))
     cause_by_id = {c["id"]: c for c in causes_doc["causes"]}

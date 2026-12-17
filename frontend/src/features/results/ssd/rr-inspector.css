@@ -413,3 +413,19 @@ body:has(.rr-pipeline-view, .ssd-results) .manager-fab > span {
 .rr-pipeline-view .rr-list button[aria-current="true"] {
   background: #e4eeff;
 }
+
+.rr-audit {
+  background: #f6f9fe;
+  border-bottom: 1px solid #d9e3f2;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.rr-audit summary {
+  cursor: pointer;
+  color: #234d88;
+  font-weight: 600;
+}
+.rr-audit p {
+  margin: 6px 0;
+}

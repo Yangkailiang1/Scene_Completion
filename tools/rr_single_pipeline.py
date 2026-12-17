@@ -1,4 +1,4 @@
-"""Standard CLI for rr-single-v1 frozen input validation, 7-stage pipeline, and workbench publish.
+"""Standard CLI for rr-single-v1/v2 frozen input validation, 7-stage pipeline, and workbench publish.
 
 Designed for both direct developer use and takeover by OpenCode / coding agents.
 """
@@ -367,7 +367,9 @@ def build_parser() -> argparse.ArgumentParser:
         "publish", help="Publish completed 01->07 artifacts to workbench data-dir"
     )
     p_pub.add_argument("--input-dir", required=True, type=Path)
-    p_pub.add_argument("--case", required=True)
+    p_pub.add_argument(
+        "--case", required=True, help="One use case ID or all for the entire project"
+    )
     p_pub.add_argument("--out-dir", required=True, type=Path)
     p_pub.add_argument("--data-dir", required=True, type=Path)
     p_pub.add_argument("--name", default=None)

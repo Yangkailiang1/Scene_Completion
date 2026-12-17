@@ -1,0 +1,843 @@
+{
+  "version": "rr-single-v2",
+  "project_id": "RR-EVIDENCE",
+  "case_id": "UC-ORDER-PAY",
+  "kind": "case",
+  "name": "购物车提交订单并支付",
+  "goal": "顾客在购物车选定多件商品（例如“汉堡×1 + 可乐×1”）、填写收货地址并可选勾选满减优惠券后提交订单，通过微信支付完成扣款，获得已支付订单结果。",
+  "steps": [
+    {
+      "id": "S1",
+      "sender": "Customer",
+      "receiver": "TakeawaySystem",
+      "kind": "interaction",
+      "operation": "提交购物车订单",
+      "data": [
+        {
+          "id": "authToken",
+          "name": "登录凭证",
+          "source_ids": [
+            "R24"
+          ],
+          "role": "authentication",
+          "required": true,
+          "rules": [
+            {
+              "operator": "valid",
+              "value": "有效且未过期",
+              "source_ids": [
+                "R24"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "addressId",
+          "name": "收货地址编号",
+          "source_ids": [
+            "R25"
+          ],
+          "required": true,
+          "type": "string",
+          "rules": [
+            {
+              "operator": "ne",
+              "value": "",
+              "source_ids": [
+                "R25"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "items",
+          "name": "购物车商品列表",
+          "source_ids": [
+            "R26"
+          ],
+          "required": true,
+          "type": "array",
+          "rules": [
+            {
+              "operator": "ne",
+              "value": [],
+              "source_ids": [
+                "R26"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "items.itemId",
+          "name": "商品编号",
+          "source_ids": [
+            "R26"
+          ],
+          "required": true,
+          "type": "string"
+        },
+        {
+          "id": "items.quantity",
+          "name": "购买数量",
+          "source_ids": [
+            "R26"
+          ],
+          "required": true,
+          "type": "integer",
+          "rules": [
+            {
+              "operator": "between",
+              "value": [
+                1,
+                99
+              ],
+              "source_ids": [
+                "R26"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "couponId",
+          "name": "满减优惠券编号",
+          "source_ids": [
+            "R27"
+          ],
+          "type": "string",
+          "required": false
+        },
+        {
+          "id": "paymentMethod",
+          "name": "支付方式",
+          "source_ids": [
+            "R28"
+          ],
+          "type": "string",
+          "required": true,
+          "rules": [
+            {
+              "operator": "in",
+              "value": [
+                "WECHAT_PAY"
+              ],
+              "source_ids": [
+                "R28"
+              ]
+            }
+          ]
+        }
+      ],
+      "direction": "request",
+      "parent_id": null,
+      "source_ids": [
+        "R31"
+      ]
+    },
+    {
+      "id": "S2",
+      "kind": "action",
+      "executor": "TakeawaySystem",
+      "request_id": "S1",
+      "operation": "校验登录凭证、输入字段与所选优惠券资格，计算应付金额",
+      "field_ids": [
+        "authToken",
+        "addressId",
+        "items",
+        "items.itemId",
+        "items.quantity",
+        "couponId",
+        "paymentMethod"
+      ],
+      "source_ids": [
+        "R32"
+      ]
+    },
+    {
+      "id": "S3",
+      "kind": "action",
+      "executor": "TakeawaySystem",
+      "request_id": "S1",
+      "operation": "逐项校验商品上架状态和库存并锁定库存",
+      "field_ids": [],
+      "source_ids": [
+        "R33"
+      ]
+    },
+    {
+      "id": "S4",
+      "kind": "action",
+      "executor": "TakeawaySystem",
+      "request_id": "S1",
+      "operation": "核销所选优惠券并创建待支付订单",
+      "field_ids": [],
+      "source_ids": [
+        "R34"
+      ]
+    },
+    {
+      "id": "S5",
+      "sender": "TakeawaySystem",
+      "receiver": "WeChatPay",
+      "kind": "interaction",
+      "operation": "发起扣款请求",
+      "data": [
+        {
+          "id": "orderId",
+          "name": "订单号",
+          "source_ids": [
+            "R35"
+          ]
+        },
+        {
+          "id": "payableAmount",
+          "name": "应付金额",
+          "source_ids": [
+            "R35"
+          ]
+        }
+      ],
+      "direction": "request",
+      "parent_id": null,
+      "source_ids": [
+        "R35",
+        "R45"
+      ],
+      "timeout_seconds": 10,
+      "requires_result": true
+    },
+    {
+      "id": "S6",
+      "sender": "WeChatPay",
+      "receiver": "TakeawaySystem",
+      "kind": "interaction",
+      "operation": "返回扣款结果",
+      "data": [
+        {
+          "id": "orderId",
+          "name": "订单号",
+          "source_ids": [
+            "R36"
+          ]
+        },
+        {
+          "id": "transactionId",
+          "name": "支付流水号",
+          "source_ids": [
+            "R36"
+          ]
+        },
+        {
+          "id": "payStatus",
+          "name": "支付状态",
+          "source_ids": [
+            "R36"
+          ],
+          "role": "external_status",
+          "rules": [
+            {
+              "operator": "failure_in",
+              "value": [
+                "FAILED"
+              ],
+              "source_ids": [
+                "R36"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "failReason",
+          "name": "失败原因",
+          "source_ids": [
+            "R36"
+          ]
+        }
+      ],
+      "direction": "return",
+      "parent_id": "S5",
+      "source_ids": [
+        "R36"
+      ]
+    },
+    {
+      "id": "S7",
+      "kind": "action",
+      "executor": "TakeawaySystem",
+      "request_id": "S1",
+      "operation": "更新订单状态并记录支付流水号",
+      "field_ids": [],
+      "source_ids": [
+        "R37"
+      ]
+    },
+    {
+      "id": "S8",
+      "sender": "TakeawaySystem",
+      "receiver": "Customer",
+      "kind": "interaction",
+      "operation": "返回下单支付成功结果",
+      "data": [
+        {
+          "id": "orderId",
+          "name": "订单号",
+          "source_ids": [
+            "R38"
+          ]
+        },
+        {
+          "id": "orderStatus",
+          "name": "订单状态",
+          "source_ids": [
+            "R38"
+          ]
+        },
+        {
+          "id": "payableAmount",
+          "name": "应付金额",
+          "source_ids": [
+            "R38"
+          ]
+        }
+      ],
+      "direction": "return",
+      "parent_id": "S1",
+      "source_ids": [
+        "R38"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "LOOP-LOCK-STOCK",
+      "kind": "loop",
+      "step_ids": [
+        "S3"
+      ],
+      "item_dependency": "sequential",
+      "atomic": true,
+      "description": "按顺序逐项处理 items，整体原子，未声明失败后是否继续遍历",
+      "source_ids": [
+        "R33"
+      ],
+      "failure_policy": null,
+      "collection": "items"
+    },
+    {
+      "id": "COUPON",
+      "kind": "opt",
+      "step_ids": [
+        "S2",
+        "S4"
+      ],
+      "description": "仅选择优惠券才校验券并核销，未选券仍需校验其他输入和创建订单",
+      "source_ids": [
+        "R21",
+        "R27",
+        "R32",
+        "R34"
+      ],
+      "guard_id": "selected"
+    },
+    {
+      "id": "PAY",
+      "kind": "alt",
+      "step_ids": [
+        "S6",
+        "S7",
+        "S8"
+      ],
+      "description": "只有扣款结果为 SUCCESS 才沿支付成功路径落账、返回支付成功",
+      "source_ids": [
+        "R36",
+        "R37",
+        "R38"
+      ],
+      "guard_id": "paid"
+    }
+  ],
+  "state_machines": [
+    {
+      "entity": "Coupon",
+      "states": [
+        "UNUSED",
+        "USED",
+        "EXPIRED"
+      ],
+      "source_ids": [
+        "R32",
+        "R34",
+        "R41"
+      ],
+      "transitions": [
+        {
+          "from": "UNUSED",
+          "action": "核销所选券",
+          "to": "USED",
+          "step_id": "S4",
+          "source_ids": [
+            "R34",
+            "R41"
+          ],
+          "executor": "TakeawaySystem",
+          "guard_id": "selected"
+        }
+      ],
+      "domain_complete": null
+    },
+    {
+      "entity": "Order",
+      "states": [
+        "UNPAID",
+        "PAID"
+      ],
+      "source_ids": [
+        "R34",
+        "R37"
+      ],
+      "transitions": [
+        {
+          "from": "UNPAID",
+          "action": "支付成功后落账",
+          "to": "PAID",
+          "step_id": "S7",
+          "source_ids": [
+            "R37"
+          ],
+          "executor": "TakeawaySystem",
+          "guard_id": "paid"
+        }
+      ],
+      "domain_complete": null
+    }
+  ],
+  "decision_tables": [
+    {
+      "id": "DISCOUNT",
+      "step_id": "S2",
+      "operation": "计算应付金额",
+      "priority_chain": [
+        {
+          "rank": 1,
+          "condition": "满足店铺满减券门槛",
+          "outcome": "匹配店铺满减券",
+          "source_ids": [
+            "R46"
+          ]
+        },
+        {
+          "rank": 2,
+          "condition": "未匹配店铺满减券且有会员红包",
+          "outcome": "匹配无门槛会员红包",
+          "source_ids": [
+            "R46"
+          ]
+        }
+      ],
+      "fallback": {
+        "condition": "均未匹配",
+        "action": "按原价结算"
+      },
+      "source_ids": [
+        "R46"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "R14",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L14",
+      "line_start": 14,
+      "line_end": 14,
+      "quote": "- `UC-ORDER-PAY`：购物车提交订单并支付"
+    },
+    {
+      "id": "R18",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L18",
+      "line_start": 18,
+      "line_end": 18,
+      "quote": "## 3. UC-ORDER-PAY 购物车提交订单并支付（[RR-UC-01]）"
+    },
+    {
+      "id": "R21",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L21",
+      "line_start": 21,
+      "line_end": 21,
+      "quote": "顾客在购物车选定多件商品（例如“汉堡×1 + 可乐×1”）、填写收货地址并可选勾选满减优惠券后提交订单，通过微信支付完成扣款，获得已支付订单结果。"
+    },
+    {
+      "id": "R24",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L24",
+      "line_start": 24,
+      "line_end": 24,
+      "quote": "- `[RR-AUTH-01]` 顾客发起提交订单请求时必须携带有效的登录态凭证 `authToken`（缺失或过期视为认证失败）。"
+    },
+    {
+      "id": "R25",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L25",
+      "line_start": 25,
+      "line_end": 25,
+      "quote": "- `[RR-DATA-01]` `addressId`（收货地址编号）：必填，字符串类型，不能为空。"
+    },
+    {
+      "id": "R26",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L26",
+      "line_start": 26,
+      "line_end": 26,
+      "quote": "- `[RR-DATA-02]` `items`（购物车商品列表）：必填，非空数组；每项包含 `itemId`（必填字符串）与 `quantity`（必填整数，范围 `1 <= quantity <= 99`）。"
+    },
+    {
+      "id": "R27",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L27",
+      "line_start": 27,
+      "line_end": 27,
+      "quote": "- `[RR-DATA-03]` `couponId`（满减优惠券编号）：可选字符串；若填写，则订单商品总价 `subtotalAmount` 必须满足满减门槛 `subtotalAmount >= 50`（单位：元）。"
+    },
+    {
+      "id": "R28",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L28",
+      "line_start": 28,
+      "line_end": 28,
+      "quote": "- `[RR-DATA-04]` `paymentMethod`（支付方式）：必填字符串，当前仅支持枚举 `{WECHAT_PAY}`。"
+    },
+    {
+      "id": "R31",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L31",
+      "line_start": 31,
+      "line_end": 31,
+      "quote": "- `S1`（请求，`Customer -> TakeawaySystem`）：顾客提交购物车订单，携带 `authToken`、`addressId`、`items`（汉堡×1、可乐×1）、`couponId`（满50减10券）及 `paymentMethod=WECHAT_PAY`。"
+    },
+    {
+      "id": "R32",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L32",
+      "line_start": 32,
+      "line_end": 32,
+      "quote": "- `S2`（内部动作，`TakeawaySystem`）：系统校验登录凭证 `authToken`、收货地址与商品数量等输入字段，并校验所选优惠券状态为 `UNUSED` 且满足满减金额门槛，随后按优惠优先级计算应付金额。"
+    },
+    {
+      "id": "R33",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L33",
+      "line_start": 33,
+      "line_end": 33,
+      "quote": "- `S3`（内部动作，`TakeawaySystem`，循环控制 `LOOP-LOCK-STOCK`：按顺序逐项处理 `items`，整体原子）：系统依次校验每件商品处于 `ON_SALE` 上架状态且可用库存满足购买数量，并锁定该商品库存。"
+    },
+    {
+      "id": "R34",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L34",
+      "line_start": 34,
+      "line_end": 34,
+      "quote": "- `S4`（内部动作，`TakeawaySystem`）：系统在本地事务中核销优惠券（状态变更为 `USED`）并创建订单记录（初始状态 `UNPAID`）。"
+    },
+    {
+      "id": "R35",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L35",
+      "line_start": 35,
+      "line_end": 35,
+      "quote": "- `S5`（请求，`TakeawaySystem -> WeChatPay`）：系统向微信支付发起扣款请求，携带 `orderId` 与 `payableAmount`。"
+    },
+    {
+      "id": "R36",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L36",
+      "line_start": 36,
+      "line_end": 36,
+      "quote": "- `S6`（返回，`WeChatPay -> TakeawaySystem`）：微信支付返回 `orderId`、`transactionId` 与 `payStatus`（枚举 `{SUCCESS|FAILED}`，`FAILED` 时携带 `failReason`，如余额不足或风控拒绝）。"
+    },
+    {
+      "id": "R37",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L37",
+      "line_start": 37,
+      "line_end": 37,
+      "quote": "- `S7`（内部动作，`TakeawaySystem`）：系统将本地订单状态从 `UNPAID` 更新为 `PAID` 并记录支付流水号 `transactionId`。"
+    },
+    {
+      "id": "R38",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L38",
+      "line_start": 38,
+      "line_end": 38,
+      "quote": "- `S8`（返回，`TakeawaySystem -> Customer`）：系统向顾客返回下单支付成功结果，包含 `orderId`、`orderStatus=PAID` 及 `payableAmount`。"
+    },
+    {
+      "id": "R41",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L41",
+      "line_start": 41,
+      "line_end": 41,
+      "quote": "- `[RR-RULE-01]` 仅状态为 `UNUSED`（未使用）的优惠券允许在下单时核销；`USED` 或 `EXPIRED` 状态的优惠券不可使用。"
+    },
+    {
+      "id": "R42",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L42",
+      "line_start": 42,
+      "line_end": 42,
+      "quote": "- `[RR-RULE-02]` 仅状态为 `ON_SALE`（上架中）且可用库存 `availableStock >= quantity` 的商品允许锁定库存。"
+    },
+    {
+      "id": "R43",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L43",
+      "line_start": 43,
+      "line_end": 43,
+      "quote": "- `[RR-RULE-03]` 统一处理（前置输入与资格校验）：在 `S2` 校验不通过时，提示具体校验失败原因，不锁定库存、不创建订单，返回订单确认页供顾客修改。"
+    },
+    {
+      "id": "R44",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L44",
+      "line_start": 44,
+      "line_end": 44,
+      "quote": "- `[RR-RULE-04]` 统一处理（认证失败）：在 `S2` 登录凭证校验不通过时，提示登录状态失效，不执行下单，引导顾客重新登录。"
+    },
+    {
+      "id": "R45",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L45",
+      "line_start": 45,
+      "line_end": 45,
+      "quote": "- `[RR-RULE-05]` 微信支付调用存在网络超时风险（超时阈值 10 秒），需明确结果未知时的处理策略。"
+    },
+    {
+      "id": "R46",
+      "document": "RR.md",
+      "layer": "RR",
+      "location": "L46",
+      "line_start": 46,
+      "line_end": 46,
+      "quote": "- `[RR-RULE-06]` 优惠叠加遵循单次下单最优优先级规则：优先匹配满足门槛的店铺满减券，其次匹配无门槛会员红包，均不满足则按原价结算。"
+    }
+  ],
+  "guards": [
+    {
+      "id": "selected",
+      "step_id": "S2",
+      "condition": {
+        "field": "couponId",
+        "operator": "present",
+        "value": true
+      },
+      "source_ids": [
+        "R27"
+      ]
+    },
+    {
+      "id": "paid",
+      "step_id": "S6",
+      "condition": {
+        "field": "payStatus",
+        "operator": "eq",
+        "value": "SUCCESS"
+      },
+      "source_ids": [
+        "R36"
+      ]
+    }
+  ],
+  "preconditions": [
+    {
+      "id": "coupon",
+      "step_id": "S2",
+      "subject": "优惠券状态",
+      "operator": "eq",
+      "value": "UNUSED",
+      "source_ids": [
+        "R41"
+      ],
+      "attribute": "Coupon.status",
+      "entity": "Coupon",
+      "guard_id": "selected"
+    },
+    {
+      "id": "threshold",
+      "step_id": "S2",
+      "subject": "订单商品总价",
+      "operator": "gte",
+      "value": 50,
+      "source_ids": [
+        "R27"
+      ],
+      "guard_id": "selected"
+    },
+    {
+      "id": "shelf",
+      "step_id": "S3",
+      "subject": "当前商品状态",
+      "operator": "eq",
+      "value": "ON_SALE",
+      "source_ids": [
+        "R42"
+      ],
+      "scope": "loop_item"
+    },
+    {
+      "id": "stock",
+      "step_id": "S3",
+      "subject": "当前可用库存",
+      "operator": "gte",
+      "value": {
+        "field": "购买数量"
+      },
+      "source_ids": [
+        "R42"
+      ],
+      "scope": "loop_item"
+    }
+  ],
+  "effects": [
+    {
+      "step_id": "S3",
+      "target": "inventory",
+      "scope": "local",
+      "description": "锁定当前项库存",
+      "reversible": null,
+      "can_fail": null,
+      "source_ids": [
+        "R33"
+      ],
+      "id": "K1",
+      "order": 1,
+      "completion": "on_success",
+      "observable": true,
+      "item_scoped": true
+    },
+    {
+      "step_id": "S4",
+      "target": "Coupon",
+      "scope": "local",
+      "description": "所选优惠券变更为 USED",
+      "reversible": null,
+      "can_fail": null,
+      "source_ids": [
+        "R34"
+      ],
+      "guard_id": "selected",
+      "id": "K2",
+      "order": 2,
+      "completion": "on_success",
+      "observable": true
+    },
+    {
+      "step_id": "S4",
+      "target": "Order",
+      "scope": "local",
+      "description": "创建 UNPAID 订单",
+      "reversible": null,
+      "can_fail": null,
+      "source_ids": [
+        "R34"
+      ],
+      "id": "K3",
+      "order": 3,
+      "completion": "on_success",
+      "observable": true
+    },
+    {
+      "step_id": "S6",
+      "target": "WeChatPay",
+      "scope": "external",
+      "description": "支付成功结果确认扣款",
+      "reversible": null,
+      "can_fail": null,
+      "source_ids": [
+        "R36"
+      ],
+      "guard_id": "paid",
+      "id": "K4",
+      "order": 4,
+      "completion": "on_confirmation",
+      "observable": true
+    },
+    {
+      "step_id": "S7",
+      "target": "Order",
+      "scope": "local",
+      "description": "订单变更为 PAID 并记录流水号",
+      "reversible": null,
+      "can_fail": null,
+      "source_ids": [
+        "R37"
+      ],
+      "guard_id": "paid",
+      "id": "K5",
+      "order": 5,
+      "completion": "on_success",
+      "observable": true
+    }
+  ],
+  "policies": [
+    {
+      "id": "H43validation",
+      "step_id": "S2",
+      "event": "validation",
+      "source_ids": [
+        "R43"
+      ],
+      "handling": {
+        "response": "提示具体校验失败原因",
+        "state": "不锁定库存、不创建订单",
+        "recovery": "返回订单确认页供顾客修改"
+      }
+    },
+    {
+      "id": "H43precondition",
+      "step_id": "S2",
+      "event": "precondition",
+      "source_ids": [
+        "R43"
+      ],
+      "handling": {
+        "response": "提示具体校验失败原因",
+        "state": "不锁定库存、不创建订单",
+        "recovery": "返回订单确认页供顾客修改"
+      }
+    },
+    {
+      "id": "H44authentication",
+      "step_id": "S2",
+      "event": "authentication",
+      "source_ids": [
+        "R44"
+      ],
+      "handling": {
+        "response": "提示登录状态失效",
+        "flow": "不执行下单",
+        "recovery": "引导顾客重新登录"
+      }
+    }
+  ]
+}

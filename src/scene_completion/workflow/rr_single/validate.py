@@ -19,7 +19,11 @@ def _load_schema() -> dict[str, Any]:
 
 
 def _validate_definition(doc: Any, definition_name: str, file_label: str) -> list[dict[str, str]]:
-    root_schema = _load_schema()
+    root_schema = (
+        json.loads(SCHEMA_PATH.with_name("rr-single-v2.schema.json").read_text(encoding="utf-8"))
+        if isinstance(doc, dict) and doc.get("version") == "rr-single-v2"
+        else _load_schema()
+    )
     schema = {
         "$schema": root_schema["$schema"],
         "definitions": root_schema["definitions"],
@@ -71,6 +75,16 @@ def validate_contract(
 
     if errors:
         return {"valid": False, "errors": errors}
+
+    if project["version"] != case["version"] or (
+        existing is not None and existing["version"] != case["version"]
+    ):
+        return {
+            "valid": False,
+            "errors": [dict(file="case.json", path="version", message="mixed versions")],
+        }
+    if case["version"] == "rr-single-v2":
+        _validate_v2(project, case, existing, errors)
 
     # 1. Project identity & uniqueness
     if project["project_id"] != case["project_id"]:
@@ -487,3 +501,134 @@ def validate_input_dir(
         else None
     )
     return validate_contract(project, case, existing)
+
+
+def _validate_v2(project, case, existing, errors):
+    steps = {s["id"]: s for s in case["steps"]}
+    guards = {g["id"] for g in case.get("guards", [])}
+    sources = {s["id"] for doc in (project, case) for s in doc["sources"]}
+    participants = {p["id"] for p in project["participants"]}
+
+    def check(ok, path, reason):
+        if not ok:
+            errors.append(dict(file="case.json", path=path, message=reason))
+
+    def walk(o, path):
+        if isinstance(o, list):
+            for n, item in enumerate(o):
+                walk(item, f"{path}[{n}]")
+        if not isinstance(o, dict):
+            return
+        check(set(o.get("source_ids", [])) <= sources, path, "unknown source_id")
+        if o.get("guard_id"):
+            check(o["guard_id"] in guards, path, "unknown guard_id")
+        if o.get("step_id"):
+            check(o["step_id"] in steps, path, "unknown step_id")
+        if o.get("executor"):
+            check(o["executor"] in participants, path, "unknown executor")
+        if "operator" in o:
+            op = o["operator"]
+            if op in ("all", "any", "not"):
+                check(
+                    bool(o.get("args")) and (op != "not" or len(o["args"]) == 1),
+                    path,
+                    "invalid operands",
+                )
+            elif op not in ("permission", "present", "valid", "parse", "unique"):
+                check(o.get("value") is not None, path, "missing operand")
+            if op in ("between", "length"):
+                v = o.get("value")
+                check(
+                    isinstance(v, list)
+                    and len(v) == 2
+                    and all(type(x) in (float, int) for x in v)
+                    and v[0] <= v[1],
+                    path,
+                    "invalid limits",
+                )
+            if op in ("in", "failure_in"):
+                check(
+                    isinstance(o.get("value"), list) and bool(o["value"]),
+                    path,
+                    "expected non-empty value list",
+                )
+        for k, v in o.items():
+            walk(v, path + "." + k)
+
+    for name in (
+        "guards",
+        "preconditions",
+        "effects",
+        "policies",
+        "reviews",
+        "controls",
+        "context",
+        "decision_tables",
+    ):
+        errors.extend(_check_unique_ids(case.get(name, []), "id", "case.json", name)[1])
+    walk(case, "$")
+    for source in project["sources"] + case["sources"] + (existing or {}).get("sources", []):
+        check(
+            source.get("line_start", 0) <= source.get("line_end", float("inf")),
+            "sources",
+            "reversed source range",
+        )
+    check(
+        len({m["entity"] for m in case.get("state_machines", [])})
+        == len(case.get("state_machines", [])),
+        "state_machines",
+        "duplicate state machine",
+    )
+    system = next((p["id"] for p in project["participants"] if p["kind"] == "system"), None)
+    for step in steps.values():
+        if step["kind"] == "action":
+            check(
+                step["executor"] == system,
+                "steps",
+                "internal action must be executed by target system",
+            )
+        for f in step.get("data", []):
+            for rule in f.get("rules", []):
+                if rule["operator"] in ("failure_in", "parse"):
+                    check(
+                        step.get("direction") == "return" and step.get("receiver") == system,
+                        "steps",
+                        "service result rule requires incoming return",
+                    )
+        if step.get("failure_for"):
+            target = steps.get(step["failure_for"], {})
+            check(
+                step.get("direction") == "return"
+                and step.get("parent_id") == (target.get("request_id") or target.get("id"))
+                and bool(target),
+                "steps",
+                "invalid failure_for",
+            )
+    for sm in case.get("state_machines", []):
+        check(
+            set(sm.get("entry_states", [])) <= set(sm["states"]),
+            "state_machines",
+            "unknown entry state",
+        )
+    for pre in case.get("preconditions", []) + case.get("effects", []):
+        if pre.get("scope") == "loop_item" or pre.get("item_scoped"):
+            check(
+                any(
+                    ctrl["kind"] == "loop" and pre["step_id"] in ctrl["step_ids"]
+                    for ctrl in case.get("controls", [])
+                ),
+                "preconditions",
+                "item requires loop",
+            )
+    for r in case.get("reviews", []):
+        check(
+            all(
+                a["step_id"] == r["step_id"] and set(a["source_ids"]) <= set(r["source_ids"])
+                for a in r["alternatives"]
+            ),
+            "reviews",
+            "alternatives must use supplied evidence for the same step",
+        )
+        check(
+            len({"handling" in a for a in r["alternatives"]}) == 1, "reviews", "mixed review types"
+        )
