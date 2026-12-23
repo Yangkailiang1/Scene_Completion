@@ -1,0 +1,150 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "auth_exception_present": false,
+  "case_order": [
+    "UC04",
+    "UC08",
+    "UC09",
+    "UC11",
+    "UC20"
+  ],
+  "actors": [
+    {
+      "id": "user",
+      "kind": "human",
+      "role": "operator",
+      "name": "操作员"
+    },
+    {
+      "id": "sys",
+      "kind": "system",
+      "name": "目标系统"
+    }
+  ],
+  "permissions": [],
+  "data_model": {
+    "entities": [
+      {
+        "id": "Instance",
+        "name": "记忆实例",
+        "attributes": {
+          "name": "string",
+          "description": "string"
+        },
+        "isolated": false
+      },
+      {
+        "id": "Memory",
+        "name": "记忆库",
+        "attributes": {},
+        "isolated": false
+      },
+      {
+        "id": "Policy",
+        "name": "记忆策略",
+        "attributes": {},
+        "isolated": false
+      },
+      {
+        "id": "Slot",
+        "name": "流量位",
+        "attributes": {
+          "code": "string"
+        },
+        "isolated": false,
+        "field_constraints": [
+          {
+            "path": "code",
+            "required": true,
+            "type": "string",
+            "max_length": 32
+          }
+        ]
+      },
+      {
+        "id": "Ad",
+        "name": "广告策略",
+        "attributes": {},
+        "isolated": false
+      },
+      {
+        "id": "Joint",
+        "name": "联运策略",
+        "attributes": {},
+        "isolated": false
+      }
+    ],
+    "relations": [
+      {
+        "id": "IM",
+        "type": "contains",
+        "source": "Instance",
+        "target": "Memory"
+      },
+      {
+        "id": "MP",
+        "type": "contains",
+        "source": "Memory",
+        "target": "Policy"
+      },
+      {
+        "id": "SA",
+        "type": "binds",
+        "source": "Slot",
+        "target": "Ad"
+      },
+      {
+        "id": "SJ",
+        "type": "binds",
+        "source": "Slot",
+        "target": "Joint"
+      }
+    ]
+  },
+  "interfaces": [
+    {
+      "id": "edit",
+      "request_fields": [
+        {
+          "path": "body.displayName",
+          "required": true,
+          "type": "string",
+          "max_length": 64
+        },
+        {
+          "path": "body.captcha",
+          "required": true,
+          "type": "string",
+          "format": "六位数字"
+        }
+      ]
+    },
+    {
+      "id": "delete",
+      "request_fields": []
+    },
+    {
+      "id": "bind",
+      "request_fields": []
+    }
+  ],
+  "constraints": [
+    {
+      "id": "B5",
+      "scope": "inter_entity",
+      "type": "mutex",
+      "operations": [
+        "Bind"
+      ],
+      "targets": [
+        "Ad"
+      ],
+      "related_entities": [
+        "Slot"
+      ],
+      "exception": "流量位已被其他广告策略绑定",
+      "response": "阻止提交并弹窗提示"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": "1.0",
+  "project_id": "mini-mall",
+  "run_id": "20261223T075949-b1b6cc33",
+  "input_revision": "74386a075891c116b2ef2216f10650dd752e86f861ded61923f76b96f4d641af",
+  "template_revision": "91125b5bb07634be34bcc9e365fe629bd1d0267763db7022b9d178c7169b3657",
+  "project_revision": "ca7cc7784ae3429121d91afd8364d9fe0454dde31bc711f34c190c24b16a251d",
+  "cases": [
+    {
+      "case_id": "UC-001",
+      "state": "done",
+      "last_completed_step": 7,
+      "case_revision": "9519dc4ed7bb5cc7647fab1b8f7266571294a02afc2d933912db9bafe781ecd4"
+    },
+    {
+      "case_id": "UC-002",
+      "state": "done",
+      "last_completed_step": 7,
+      "case_revision": "fed947dc49f942eb1ecf0c5ff368653cb7e9f285eb44a4a6b60512fb0fe3f254"
+    },
+    {
+      "case_id": "UC-003",
+      "state": "done",
+      "last_completed_step": 7,
+      "case_revision": "d46c2c265bbb96f82aef07578c62a340956f4c57dcbc18f5289ce2037d04a05a"
+    },
+    {
+      "case_id": "UC-004",
+      "state": "done",
+      "last_completed_step": 7,
+      "case_revision": "6be4b9cc19a7470f96ce9bd85fba307474157ba0d3e615fc4542a0f21f168691"
+    },
+    {
+      "case_id": "UC-005",
+      "state": "done",
+      "last_completed_step": 7,
+      "case_revision": "c680349c000efc837a2f0f38b23bea5900c44cbb20555b62856d4d62090aa29a"
+    }
+  ]
+}

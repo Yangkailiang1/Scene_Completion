@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "id": "UC11",
+  "name": "删除记忆库",
+  "steps": [
+    {
+      "id": "s1",
+      "kind": "request",
+      "text": "删除记忆库",
+      "sender": "user",
+      "receiver": "sys",
+      "interface_id": "delete",
+      "operations": [
+        {
+          "operation": "D",
+          "target": "Memory"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "response",
+      "text": "返回成功",
+      "sender": "sys",
+      "receiver": "user",
+      "reply_to": "s1"
+    }
+  ],
+  "sr_events": [
+    {
+      "id": "DB1",
+      "request_id": "s1",
+      "kind": "database",
+      "text": "删除记忆库记录"
+    }
+  ]
+}

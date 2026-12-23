@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "id": "UC08",
+  "name": "查询记忆实例列表",
+  "steps": [
+    {
+      "id": "s1",
+      "kind": "request",
+      "text": "查询记忆实例列表",
+      "sender": "user",
+      "receiver": "sys",
+      "operations": [
+        {
+          "operation": "R.R_list",
+          "target": "Instance"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "response",
+      "text": "返回成功",
+      "sender": "sys",
+      "receiver": "user",
+      "reply_to": "s1"
+    }
+  ]
+}

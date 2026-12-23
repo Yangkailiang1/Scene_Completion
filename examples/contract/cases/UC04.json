@@ -1,0 +1,42 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "id": "UC04",
+  "name": "修改实例名称和描述",
+  "steps": [
+    {
+      "id": "s1",
+      "kind": "request",
+      "text": "修改实例名称和描述",
+      "sender": "user",
+      "receiver": "sys",
+      "interface_id": "edit",
+      "operations": [
+        {
+          "operation": "U",
+          "target": "Instance.name"
+        },
+        {
+          "operation": "U",
+          "target": "Instance.description"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "response",
+      "text": "返回成功",
+      "sender": "sys",
+      "receiver": "user",
+      "reply_to": "s1"
+    }
+  ],
+  "sr_events": [
+    {
+      "id": "V1",
+      "request_id": "s1",
+      "kind": "validation",
+      "text": "校验输入"
+    }
+  ]
+}

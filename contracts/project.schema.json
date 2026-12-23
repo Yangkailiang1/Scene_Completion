@@ -1,0 +1,508 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scene_completion_v2 · 项目级共享输入 project.json v1.0",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "auth_exception_present": {
+      "type": "boolean"
+    },
+    "case_order": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\s./]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/actor"
+      },
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/permission"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "data_model": {
+      "type": "object",
+      "properties": {
+        "entities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entity"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relation"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "entities",
+        "relations"
+      ],
+      "additionalProperties": false
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/api"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/constraint"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "version",
+    "project_id",
+    "auth_exception_present",
+    "actors",
+    "data_model",
+    "interfaces",
+    "constraints",
+    "case_order"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "actor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "kind": {
+          "enum": [
+            "system",
+            "human",
+            "external",
+            "llm"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "human"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "role"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "role"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "permission": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "operation": {
+          "type": "string",
+          "pattern": "^(?:R\\.R_(?:list|detail)|(?!R(?:_list|_detail)?$)[^\\s.]+)$"
+        },
+        "entity": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "role",
+        "operation",
+        "entity",
+        "allowed"
+      ],
+      "additionalProperties": false
+    },
+    "entity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "isolated": {
+          "type": "boolean"
+        },
+        "attributes": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[^\\s.]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "field_constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "minItems": 0,
+          "uniqueItems": true,
+          "description": "可选。path 仅填本实体对应输入属性名，须在 attributes 内。"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "isolated",
+        "attributes"
+      ],
+      "additionalProperties": false
+    },
+    "relation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "type": {
+          "enum": [
+            "contains",
+            "binds"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "source",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "format": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "min_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "required"
+          ],
+          "properties": {
+            "required": {
+              "const": true
+            }
+          }
+        },
+        {
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "required": [
+            "format"
+          ]
+        },
+        {
+          "required": [
+            "min_length"
+          ],
+          "properties": {
+            "min_length": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "max_length"
+          ]
+        },
+        {
+          "required": [
+            "max_bytes"
+          ],
+          "properties": {
+            "max_bytes": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "minimum"
+          ]
+        },
+        {
+          "required": [
+            "maximum"
+          ]
+        },
+        {
+          "required": [
+            "values"
+          ]
+        }
+      ]
+    },
+    "api": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "request_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "request_fields"
+      ],
+      "additionalProperties": false
+    },
+    "constraint": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "scope": {
+          "enum": [
+            "single_entity",
+            "inter_entity"
+          ]
+        },
+        "type": {
+          "enum": [
+            "unique",
+            "state",
+            "attribute_relation",
+            "related_attribute",
+            "mutex"
+          ]
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:R\\.R_(?:list|detail)|(?!R(?:_list|_detail)?$)[^\\s.]+)$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s.]+(\\.[^\\s.]+)?$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "related_entities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s.]+$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "exception": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "response": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "type",
+        "operations",
+        "targets",
+        "exception"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "inter_entity"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "related_entities"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "related_attribute",
+                  "mutex"
+                ]
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "related_entities"
+              ]
+            },
+            "properties": {
+              "type": {
+                "enum": [
+                  "unique",
+                  "state",
+                  "attribute_relation"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

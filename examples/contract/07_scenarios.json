@@ -1,0 +1,569 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "run_id": "review-01",
+  "input_revision": "input-1",
+  "template_revision": "tpl-1",
+  "complete": true,
+  "scenarios": [
+    {
+      "scenario_id": "s-1c491cb5bf614566ed4f8a38569e62161c79954c42ee82685ed4bc77df2a7ff9",
+      "case_id": "UC04",
+      "step_id": "s1",
+      "candidate_id": "c-1c491cb5bf614566ed4f8a38569e62161c79954c42ee82685ed4bc77df2a7ff9",
+      "decision_ids": [
+        "d-UC04-n"
+      ],
+      "group": "human",
+      "concern": "misuse",
+      "template_id": "no_change",
+      "rule_id": "builtin.no_change",
+      "reason": "未修改任何内容直接提交",
+      "operation": "U",
+      "targets": [
+        "Instance"
+      ],
+      "slot": "receiver",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt",
+        "replaces": "s2"
+      },
+      "mount_step_id": "s2",
+      "response": "提示未修改任何内容",
+      "response_source": "template",
+      "source_id": "response.no_change",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-64672fdb2e73b2cf04e726eb6ba319248d339b96f3f5efa11d5d4fc24c220691",
+      "case_id": "UC04",
+      "step_id": "s1",
+      "candidate_id": "c-64672fdb2e73b2cf04e726eb6ba319248d339b96f3f5efa11d5d4fc24c220691",
+      "decision_ids": [
+        "d-UC04-e"
+      ],
+      "group": "human",
+      "concern": "misuse",
+      "template_id": "unsaved_exit",
+      "rule_id": "builtin.unsaved_exit",
+      "reason": "编辑中途误退出，内容未保存",
+      "operation": "U",
+      "targets": [
+        "Instance"
+      ],
+      "slot": "receiver",
+      "branch": {
+        "position": "before",
+        "after_step_id": null,
+        "fragment": "alt"
+      },
+      "mount_step_id": "s2",
+      "response": "提示内容未保存，询问是否确认离开",
+      "response_source": "template",
+      "source_id": "response.unsaved_exit",
+      "action": "confirm_leave",
+      "prefix": []
+    },
+    {
+      "scenario_id": "s-0abe3b44274d82d191b7a015c045675c99b44b523f9c83147eeeb1984732d05b",
+      "case_id": "UC04",
+      "step_id": "s1",
+      "candidate_id": "c-0abe3b44274d82d191b7a015c045675c99b44b523f9c83147eeeb1984732d05b",
+      "decision_ids": [
+        "d-UC04-v"
+      ],
+      "group": "data",
+      "concern": "input",
+      "template_id": "request_invalid",
+      "rule_id": "builtin.request_invalid",
+      "reason": "输入校验失败",
+      "checks": {
+        "required": [
+          "body.displayName",
+          "body.captcha"
+        ],
+        "type": [
+          "body.displayName",
+          "body.captcha"
+        ],
+        "length": [
+          "body.displayName"
+        ],
+        "format": [
+          "body.captcha"
+        ]
+      },
+      "event_id": "V1",
+      "validation_source": "interface",
+      "slot": "data",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "event_id": "V1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示重新输入",
+      "response_source": "template",
+      "source_id": "response.request_invalid",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-bd82e2a0549bafa0d59e9858af0941a2fd68c5a35130f1a2e0cf9d70d9829f63",
+      "case_id": "UC04",
+      "step_id": "s1",
+      "candidate_id": "c-bd82e2a0549bafa0d59e9858af0941a2fd68c5a35130f1a2e0cf9d70d9829f63",
+      "decision_ids": [
+        "d-UC04-t"
+      ],
+      "group": "data",
+      "concern": "target_object",
+      "template_id": "not_found",
+      "rule_id": "builtin.not_found",
+      "reason": "目标记忆实例不存在",
+      "operation": "U",
+      "targets": [
+        "Instance"
+      ],
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示目标对象不存在",
+      "response_source": "template",
+      "source_id": "response.not_found",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-948d1cab0955901c1d40e034e94539fe38b78035776278e15ba258e4ad90b03a",
+      "case_id": "UC04",
+      "step_id": "s1",
+      "group": "human",
+      "concern": "authentication",
+      "template_id": "auth_failed",
+      "rule_id": "builtin.auth_failed",
+      "candidate_id": "c-948d1cab0955901c1d40e034e94539fe38b78035776278e15ba258e4ad90b03a",
+      "decision_ids": [
+        "d-UC04-a"
+      ],
+      "reason": "身份认证失败",
+      "slot": "receiver",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt",
+        "replaces": "s2"
+      },
+      "mount_step_id": "s2",
+      "response": "提示重新认证",
+      "action": "stop",
+      "response_source": "template",
+      "source_id": "response.auth_failed",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-9b7855e0e64b2e671587ea1b429daaca4d15fb9e93b89dcc8f66512fef198269",
+      "case_id": "UC08",
+      "step_id": "s1",
+      "group": "data",
+      "concern": "target_object",
+      "template_id": "empty_list",
+      "rule_id": "builtin.empty_list",
+      "operation": "R.R_list",
+      "targets": [
+        "Instance"
+      ],
+      "candidate_id": "c-9b7855e0e64b2e671587ea1b429daaca4d15fb9e93b89dcc8f66512fef198269",
+      "decision_ids": [
+        "d-UC08-t"
+      ],
+      "reason": "记忆实例列表为空",
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "返回空列表",
+      "action": "return_empty",
+      "response_source": "template",
+      "source_id": "response.empty_list",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-381477b2b9a76d89ef7bfda1babe8a5c5cb4a355e5e7559e9b62922a29717494",
+      "case_id": "UC08",
+      "step_id": "s1",
+      "group": "data",
+      "concern": "input",
+      "template_id": "request_invalid",
+      "rule_id": "builtin.request_invalid",
+      "candidate_id": "c-381477b2b9a76d89ef7bfda1babe8a5c5cb4a355e5e7559e9b62922a29717494",
+      "decision_ids": [
+        "d-UC08-v"
+      ],
+      "reason": "输入数据校验失败",
+      "validation_source": "generic",
+      "slot": "data",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示重新输入数据",
+      "action": "stop",
+      "response_source": "template",
+      "source_id": "response.request_invalid",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-cd264a659b3f599ddc9dbb746c9fbc12e09b51afa28b5d6ad11b593044f43e30",
+      "case_id": "UC09",
+      "step_id": "s1",
+      "group": "data",
+      "concern": "target_object",
+      "template_id": "not_found",
+      "rule_id": "builtin.not_found",
+      "operation": "R.R_detail",
+      "targets": [
+        "Instance"
+      ],
+      "candidate_id": "c-cd264a659b3f599ddc9dbb746c9fbc12e09b51afa28b5d6ad11b593044f43e30",
+      "decision_ids": [
+        "d-UC09-t"
+      ],
+      "reason": "指定记忆实例不存在",
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示记忆实例不存在",
+      "action": "stop",
+      "response_source": "template",
+      "source_id": "response.not_found",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-56d77d5a2bfe51394a4220d6bdd72763d6130d8ba4bc61081fef3c75493ff1ad",
+      "case_id": "UC09",
+      "step_id": "s1",
+      "group": "data",
+      "concern": "input",
+      "template_id": "request_invalid",
+      "rule_id": "builtin.request_invalid",
+      "candidate_id": "c-56d77d5a2bfe51394a4220d6bdd72763d6130d8ba4bc61081fef3c75493ff1ad",
+      "decision_ids": [
+        "d-UC09-v"
+      ],
+      "reason": "输入数据校验失败",
+      "validation_source": "generic",
+      "slot": "data",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示重新输入数据",
+      "action": "stop",
+      "response_source": "template",
+      "source_id": "response.request_invalid",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-04ea291fbd77ed2c9556e16ab5108a7626433550268a1d6330e56887e0b77c2c",
+      "case_id": "UC11",
+      "step_id": "s1",
+      "candidate_id": "c-04ea291fbd77ed2c9556e16ab5108a7626433550268a1d6330e56887e0b77c2c",
+      "decision_ids": [
+        "d-UC11-c"
+      ],
+      "group": "human",
+      "concern": "misuse",
+      "template_id": "confirm_action",
+      "rule_id": "builtin.confirm_action",
+      "reason": "误触删除记忆库",
+      "operation": "D",
+      "targets": [
+        "Memory"
+      ],
+      "slot": "receiver",
+      "branch": {
+        "position": "before",
+        "after_step_id": null,
+        "fragment": "alt"
+      },
+      "mount_step_id": "s2",
+      "response": "请再次确认是否删除记忆库",
+      "response_source": "template",
+      "source_id": "response.confirm_action",
+      "action": "confirm_action",
+      "prefix": []
+    },
+    {
+      "scenario_id": "s-ce6f9f050cf5cbc929b2785f5b206136c513bf60c61adae1428906503409831d",
+      "case_id": "UC11",
+      "step_id": "s1",
+      "candidate_id": "c-ce6f9f050cf5cbc929b2785f5b206136c513bf60c61adae1428906503409831d",
+      "decision_ids": [
+        "d-UC11-t"
+      ],
+      "group": "data",
+      "concern": "target_object",
+      "template_id": "not_found",
+      "rule_id": "builtin.not_found",
+      "reason": "目标记忆库不存在",
+      "operation": "D",
+      "targets": [
+        "Memory"
+      ],
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示目标对象不存在",
+      "response_source": "template",
+      "source_id": "response.not_found",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-04609da1b78a70bf8ddd0f071b7d05d7f018a9b8e53859a775d584b01f2ce8ed",
+      "case_id": "UC11",
+      "step_id": "s1",
+      "candidate_id": "c-04609da1b78a70bf8ddd0f071b7d05d7f018a9b8e53859a775d584b01f2ce8ed",
+      "decision_ids": [
+        "d-UC11-r"
+      ],
+      "group": "relations",
+      "concern": "inter_entity",
+      "template_id": "contains",
+      "rule_id": "builtin.cascade",
+      "reason": "级联删除后仍有记忆策略残留",
+      "operation": "D",
+      "targets": [
+        "Memory"
+      ],
+      "related": [
+        "Policy"
+      ],
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示子项未删除完毕",
+      "response_source": "template",
+      "source_id": "response.cascade",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-14ecb40598da3beca466ad344657b87aee8e4564b25c86bd0e4886f11c8f2dde",
+      "case_id": "UC11",
+      "step_id": "s1",
+      "candidate_id": "c-14ecb40598da3beca466ad344657b87aee8e4564b25c86bd0e4886f11c8f2dde",
+      "decision_ids": [
+        "d-UC11-db"
+      ],
+      "group": "internal",
+      "concern": "database",
+      "template_id": "database_failure",
+      "rule_id": "builtin.database_failure",
+      "reason": "删除记忆库记录失败",
+      "event_id": "DB1",
+      "slot": "receiver",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "event_id": "DB1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示数据库操作失败",
+      "response_source": "template",
+      "source_id": "response.database_failure",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-eee10a0fca73a7b73b5c6bd90baf691acbba6f16a74997c01611c3f991906ef3",
+      "case_id": "UC11",
+      "step_id": "s1",
+      "group": "data",
+      "concern": "input",
+      "template_id": "request_invalid",
+      "rule_id": "builtin.request_invalid",
+      "candidate_id": "c-eee10a0fca73a7b73b5c6bd90baf691acbba6f16a74997c01611c3f991906ef3",
+      "decision_ids": [
+        "d-UC11-v"
+      ],
+      "reason": "输入数据校验失败",
+      "validation_source": "generic",
+      "slot": "data",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示重新输入数据",
+      "action": "stop",
+      "response_source": "template",
+      "source_id": "response.request_invalid",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-f196b953ef45d93aa75b50d2202643017108d50b1f6793be98d559346e0525c8",
+      "case_id": "UC20",
+      "step_id": "s1",
+      "candidate_id": "c-f196b953ef45d93aa75b50d2202643017108d50b1f6793be98d559346e0525c8",
+      "decision_ids": [
+        "d-UC20-b"
+      ],
+      "group": "relations",
+      "concern": "inter_entity",
+      "template_id": "binds",
+      "rule_id": "builtin.bind_missing",
+      "reason": "目标广告策略不存在",
+      "operation": "Bind",
+      "targets": [
+        "Slot"
+      ],
+      "related": [
+        "Ad"
+      ],
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示绑定对象不存在",
+      "response_source": "template",
+      "source_id": "response.bind_missing",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-d7fc8aebbe5350e10a8aecaa710da99223929069f19519cdea8e3e5b5f3d374f",
+      "case_id": "UC20",
+      "step_id": "s1",
+      "candidate_id": "c-d7fc8aebbe5350e10a8aecaa710da99223929069f19519cdea8e3e5b5f3d374f",
+      "decision_ids": [
+        "d-UC20-m"
+      ],
+      "group": "relations",
+      "concern": "inter_entity",
+      "template_id": "mutex",
+      "rule_id": "business.B5",
+      "reason": "流量位已被其他广告策略绑定",
+      "operation": "Bind",
+      "targets": [
+        "Ad"
+      ],
+      "related": [
+        "Slot"
+      ],
+      "slot": "data.entity",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "阻止提交并弹窗提示",
+      "response_source": "constraint",
+      "source_id": "B5",
+      "action": "stop",
+      "prefix": [
+        "s1"
+      ]
+    },
+    {
+      "scenario_id": "s-c28a8db78d5e91873b5cca9f4cb649108e935814bcff272528ccdfdf56e6c996",
+      "case_id": "UC20",
+      "step_id": "s1",
+      "group": "data",
+      "concern": "input",
+      "template_id": "request_invalid",
+      "rule_id": "builtin.request_invalid",
+      "candidate_id": "c-c28a8db78d5e91873b5cca9f4cb649108e935814bcff272528ccdfdf56e6c996",
+      "decision_ids": [
+        "d-UC20-v"
+      ],
+      "reason": "流量位编码缺失、类型错误或超过 32 个字符",
+      "validation_source": "entity",
+      "checks": {
+        "required": [
+          "Slot.code"
+        ],
+        "type": [
+          "Slot.code"
+        ],
+        "length": [
+          "Slot.code"
+        ]
+      },
+      "slot": "data",
+      "branch": {
+        "position": "after",
+        "after_step_id": "s1",
+        "fragment": "alt"
+      },
+      "mount_step_id": "s1",
+      "response": "提示重新输入数据",
+      "action": "stop",
+      "response_source": "template",
+      "source_id": "response.request_invalid",
+      "prefix": [
+        "s1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scene_completion_v2 · 单用例输入 cases/<case_id>.json v1.0",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[^\\s./]+$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/request"
+          },
+          {
+            "$ref": "#/$defs/response"
+          }
+        ]
+      },
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "sr_events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "version",
+    "project_id",
+    "id",
+    "name",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "pattern": "^(?:R\\.R_(?:list|detail)|(?!R(?:_list|_detail)?$)[^\\s.]+)$"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[^\\s.]+(\\.[^\\s.]+)?$"
+        }
+      },
+      "required": [
+        "operation",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "sender": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "receiver": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "kind": {
+          "const": "request"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "interface_id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/operation"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "input_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true,
+          "description": "本次人类请求实际填写或选择的业务字段路径。缺省沿用接口业务字段，空数组跳过接口约束。"
+        }
+      },
+      "required": [
+        "id",
+        "sender",
+        "receiver",
+        "kind",
+        "text",
+        "operations"
+      ],
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "sender": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "receiver": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "kind": {
+          "const": "response"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "reply_to": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        }
+      },
+      "required": [
+        "id",
+        "sender",
+        "receiver",
+        "kind",
+        "text",
+        "reply_to"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        },
+        "kind": {
+          "enum": [
+            "validation",
+            "authentication",
+            "database"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "after_step_id": {
+          "type": "string",
+          "pattern": "^[^\\s.]+$"
+        }
+      },
+      "required": [
+        "id",
+        "request_id",
+        "kind",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

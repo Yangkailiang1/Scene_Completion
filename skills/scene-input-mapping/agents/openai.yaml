@@ -1,0 +1,4 @@
+interface:
+  display_name: "RR 场景输入映射"
+  short_description: "编写客户项目转换工具，校验 RR 与 SR 标准输入并按用例续接"
+  default_prompt: "使用 $scene-input-mapping 将本项目的前置模型映射为 Scene_completion_v2 输入包并完成校验。"

@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "02_inputs · 关注点输入 · JSONL 单行",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "input_revision": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "template_revision": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "step_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "input_id": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "group": {
+      "enum": [
+        "human",
+        "external",
+        "data",
+        "relations",
+        "internal"
+      ]
+    },
+    "concern": {
+      "enum": [
+        "authentication",
+        "vertical",
+        "horizontal",
+        "misuse",
+        "unavailable",
+        "input",
+        "target_object",
+        "single_entity",
+        "inter_entity",
+        "database"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:project\\.json|cases/[^\\s./]+\\.json)#/(?:[^~/]|~[01])+(?:/(?:[^~/]|~[01])+)*$"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "version",
+    "project_id",
+    "run_id",
+    "input_revision",
+    "template_revision",
+    "case_id",
+    "step_id",
+    "input_id",
+    "group",
+    "concern",
+    "sources",
+    "missing"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "human"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "authentication",
+              "vertical",
+              "horizontal",
+              "misuse"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "external"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "unavailable",
+              "input"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "data"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "input",
+              "target_object",
+              "single_entity"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "relations"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "inter_entity"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "internal"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "database"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

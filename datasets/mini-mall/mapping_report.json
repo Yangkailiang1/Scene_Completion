@@ -1,0 +1,66 @@
+{
+  "project_id": "mini-mall",
+  "project_revision": "ca7cc7784ae3429121d91afd8364d9fe0454dde31bc711f34c190c24b16a251d",
+  "sources": {
+    "actors": [
+      "structure_model_fusion/RR/structure_model.json"
+    ],
+    "interfaces": [
+      "api_extraction.json#apis (RR)"
+    ],
+    "model": [
+      "功能树.json",
+      "系统需求_spec.md#全局业务规则",
+      "功能设计_spec.md#业务实体属性及存储约束"
+    ],
+    "constraints": [
+      "功能设计_spec.md#Product",
+      "功能设计_spec.md#S4"
+    ],
+    "cases": [
+      "行为模型/Product/<用例>/SSD.json#SC_MAIN",
+      "SysOperation.json#main",
+      "behaviour/IR/main_success.json",
+      "behaviour/SR/main_success.json",
+      "功能树.json",
+      "structure_model_fusion/SR/structure_model.json"
+    ]
+  },
+  "case_revisions": {
+    "UC-001": "9519dc4ed7bb5cc7647fab1b8f7266571294a02afc2d933912db9bafe781ecd4",
+    "UC-002": "fed947dc49f942eb1ecf0c5ff368653cb7e9f285eb44a4a6b60512fb0fe3f254",
+    "UC-003": "d46c2c265bbb96f82aef07578c62a340956f4c57dcbc18f5289ce2037d04a05a",
+    "UC-004": "6be4b9cc19a7470f96ce9bd85fba307474157ba0d3e615fc4542a0f21f168691",
+    "UC-005": "c680349c000efc837a2f0f38b23bea5900c44cbb20555b62856d4d62090aa29a"
+  },
+  "case_order": [
+    "UC-001",
+    "UC-002",
+    "UC-003",
+    "UC-004",
+    "UC-005"
+  ],
+  "complete": true,
+  "pending": [],
+  "errors": {},
+  "policies": [
+    "仅主成功路径，RR 结构中的已有认证异常只用于全局标记",
+    "无明确角色权限矩阵，跳过垂直越权",
+    "Product 按商家隔离，未识别到业务实体间紧密关系",
+    "S2 分解认证与校验，S4 只映射一次数据库事件，S7 不引入返回字段校验",
+    "RR 交互按 IR 的 data_ref.fields 取业务输入，保留所选商品 ID，过滤自动请求头和版本号",
+    "接口参数采用同一过滤范围，省略零长度下限，保留有效上限",
+    "V2 将空列表计入异常",
+    "旧项目幂等重放与联合操作超出首版范围"
+  ],
+  "rule_sources": {
+    "merchant_name": "功能设计_spec.md:L29 同一merchantId下name不可重名",
+    "draft": "功能设计_spec.md:L32 仅DRAFT可更新或删除",
+    "kind_fixed": "功能设计_spec.md:L35 Product.productType创建后不可变",
+    "service_price": "功能设计_spec.md:L31 productType为SERVICE时price必须大于等于1",
+    "publish_status": "功能设计_spec.md:L32 仅UC-005可由DRAFT改为PUBLISHED",
+    "publish_price": "功能设计_spec.md:L193 name非空且price>0",
+    "publish_name": "功能设计_spec.md:L193 name非空且price>0",
+    "version_check": "功能设计_spec.md L126, L162, L193 核对商品版本"
+  }
+}

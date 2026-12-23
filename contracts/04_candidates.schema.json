@@ -1,0 +1,1331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "04_candidates · 异常候选 · JSONL 单行",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "input_revision": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "template_revision": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "step_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "decision_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\S+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "group": {
+      "enum": [
+        "human",
+        "external",
+        "data",
+        "relations",
+        "internal"
+      ]
+    },
+    "concern": {
+      "enum": [
+        "authentication",
+        "vertical",
+        "horizontal",
+        "misuse",
+        "unavailable",
+        "input",
+        "target_object",
+        "single_entity",
+        "inter_entity",
+        "database"
+      ]
+    },
+    "template_id": {
+      "enum": [
+        "auth_failed",
+        "role_denied",
+        "out_of_scope",
+        "no_change",
+        "confirm_action",
+        "unsaved_exit",
+        "timeout",
+        "llm_data",
+        "request_invalid",
+        "not_found",
+        "empty_list",
+        "unique",
+        "state",
+        "attribute_relation",
+        "contains",
+        "binds",
+        "related_attribute",
+        "mutex",
+        "database_failure"
+      ]
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "operation": {
+      "type": "string",
+      "pattern": "^(?:R\\.R_(?:list|detail)|(?!R(?:_list|_detail)?$)[^\\s.]+)$"
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\s.]+(\\.[^\\s.]+)?$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\s.]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "role": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "checks": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "type": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "format": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "length": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "range": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[^\\s.]+$"
+    },
+    "validation_source": {
+      "enum": [
+        "interface",
+        "entity",
+        "generic"
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "project_id",
+    "run_id",
+    "input_revision",
+    "template_revision",
+    "case_id",
+    "step_id",
+    "candidate_id",
+    "decision_ids",
+    "group",
+    "concern",
+    "template_id",
+    "rule_id",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "human"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "authentication",
+              "vertical",
+              "horizontal",
+              "misuse"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "external"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "unavailable",
+              "input"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "data"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "input",
+              "target_object",
+              "single_entity"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "relations"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "inter_entity"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "internal"
+          }
+        },
+        "required": [
+          "group"
+        ]
+      },
+      "then": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "database"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "human"
+          },
+          "concern": {
+            "const": "authentication"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "auth_failed"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "human"
+          },
+          "concern": {
+            "const": "vertical"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "role_denied"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "human"
+          },
+          "concern": {
+            "const": "horizontal"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "out_of_scope"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "human"
+          },
+          "concern": {
+            "const": "misuse"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "no_change",
+              "confirm_action",
+              "unsaved_exit"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "external"
+          },
+          "concern": {
+            "const": "unavailable"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "timeout"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "external"
+          },
+          "concern": {
+            "const": "input"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "llm_data"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "data"
+          },
+          "concern": {
+            "const": "input"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "request_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "data"
+          },
+          "concern": {
+            "const": "target_object"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "not_found",
+              "empty_list"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "data"
+          },
+          "concern": {
+            "const": "single_entity"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "unique",
+              "state",
+              "attribute_relation"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "relations"
+          },
+          "concern": {
+            "const": "inter_entity"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "contains",
+              "binds",
+              "related_attribute",
+              "mutex"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "group": {
+            "const": "internal"
+          },
+          "concern": {
+            "const": "database"
+          }
+        },
+        "required": [
+          "group",
+          "concern"
+        ]
+      },
+      "then": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "database_failure"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "unique",
+              "state",
+              "attribute_relation",
+              "related_attribute",
+              "mutex"
+            ]
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "pattern": "^business\\.[^\\s.]+$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "auth_failed"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.auth_failed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "role_denied"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.role_denied"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "out_of_scope"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.out_of_scope"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "no_change"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.no_change"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "confirm_action"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.confirm_action"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "unsaved_exit"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.unsaved_exit"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "timeout"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.timeout"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "llm_data"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.llm_data"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "request_invalid"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.request_invalid"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "not_found"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.not_found"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "empty_list"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.empty_list"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "contains"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "enum": [
+              "builtin.parent_missing",
+              "builtin.cascade"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "binds"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "enum": [
+              "builtin.bind_missing",
+              "builtin.unbind"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "database_failure"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.database_failure"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "concern": {
+            "enum": [
+              "vertical",
+              "horizontal",
+              "misuse",
+              "target_object",
+              "single_entity",
+              "inter_entity"
+            ]
+          }
+        },
+        "required": [
+          "concern"
+        ]
+      },
+      "then": {
+        "required": [
+          "operation",
+          "targets"
+        ]
+      },
+      "else": {
+        "properties": {
+          "operation": false,
+          "targets": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "concern": {
+            "const": "inter_entity"
+          }
+        },
+        "required": [
+          "concern"
+        ]
+      },
+      "then": {
+        "required": [
+          "related"
+        ]
+      },
+      "else": {
+        "properties": {
+          "related": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "concern": {
+            "const": "vertical"
+          }
+        },
+        "required": [
+          "concern"
+        ]
+      },
+      "then": {
+        "required": [
+          "role"
+        ]
+      },
+      "else": {
+        "properties": {
+          "role": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "out_of_scope"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "R.R_detail",
+              "U",
+              "D",
+              "Bind"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "no_change"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "U"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "confirm_action"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "D",
+              "Publish",
+              "Offline",
+              "Unbind",
+              "HighRisk"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "unsaved_exit"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "C",
+              "U"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "not_found"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "R.R_detail",
+              "U",
+              "D"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "empty_list"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "R.R_list"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.parent_missing"
+          }
+        },
+        "required": [
+          "rule_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "C",
+              "R.R_detail",
+              "R.R_list",
+              "U"
+            ]
+          },
+          "related": {
+            "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.cascade"
+          }
+        },
+        "required": [
+          "rule_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "D"
+            ]
+          },
+          "related": {
+            "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.bind_missing"
+          }
+        },
+        "required": [
+          "rule_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "Bind"
+            ]
+          },
+          "related": {
+            "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule_id": {
+            "const": "builtin.unbind"
+          }
+        },
+        "required": [
+          "rule_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "D"
+            ]
+          },
+          "related": {
+            "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "database_failure"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "required": [
+          "event_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "enum": [
+              "role_denied",
+              "out_of_scope",
+              "no_change",
+              "confirm_action",
+              "unsaved_exit",
+              "timeout",
+              "llm_data",
+              "not_found",
+              "empty_list",
+              "unique",
+              "state",
+              "attribute_relation",
+              "contains",
+              "binds",
+              "related_attribute",
+              "mutex"
+            ]
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event_id": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template_id": {
+            "const": "request_invalid"
+          }
+        },
+        "required": [
+          "template_id"
+        ]
+      },
+      "then": {
+        "required": [
+          "validation_source"
+        ]
+      },
+      "else": {
+        "properties": {
+          "validation_source": false,
+          "checks": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "validation_source": {
+            "enum": [
+              "interface",
+              "entity"
+            ]
+          }
+        },
+        "required": [
+          "validation_source"
+        ]
+      },
+      "then": {
+        "required": [
+          "checks"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "validation_source": {
+            "const": "generic"
+          }
+        },
+        "required": [
+          "validation_source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": false
+        }
+      }
+    }
+  ]
+}

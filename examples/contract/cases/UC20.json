@@ -1,0 +1,34 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "id": "UC20",
+  "name": "绑定流量位到广告策略",
+  "steps": [
+    {
+      "id": "s1",
+      "kind": "request",
+      "text": "绑定流量位到广告策略",
+      "sender": "user",
+      "receiver": "sys",
+      "interface_id": "bind",
+      "operations": [
+        {
+          "operation": "Bind",
+          "target": "Slot"
+        },
+        {
+          "operation": "Bind",
+          "target": "Ad"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "kind": "response",
+      "text": "返回成功",
+      "sender": "sys",
+      "receiver": "user",
+      "reply_to": "s1"
+    }
+  ]
+}

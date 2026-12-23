@@ -1,0 +1,11 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Local builds, per-run snapshots and review notes
+/Scene_completion_v2.zip
+/runs/
+/reviews/

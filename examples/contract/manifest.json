@@ -1,0 +1,40 @@
+{
+  "version": "1.0",
+  "project_id": "sample",
+  "run_id": "review-01",
+  "input_revision": "input-1",
+  "template_revision": "tpl-1",
+  "project_revision": "project-1",
+  "cases": [
+    {
+      "case_id": "UC04",
+      "state": "done",
+      "case_revision": "UC04-1",
+      "last_completed_step": 7
+    },
+    {
+      "case_id": "UC08",
+      "state": "done",
+      "case_revision": "UC08-1",
+      "last_completed_step": 7
+    },
+    {
+      "case_id": "UC09",
+      "state": "done",
+      "case_revision": "UC09-1",
+      "last_completed_step": 7
+    },
+    {
+      "case_id": "UC11",
+      "state": "done",
+      "case_revision": "UC11-1",
+      "last_completed_step": 7
+    },
+    {
+      "case_id": "UC20",
+      "state": "done",
+      "case_revision": "UC20-1",
+      "last_completed_step": 7
+    }
+  ]
+}
