@@ -2,7 +2,7 @@
 
 从前置模型映射出一份项目共享表和按用例拆分的 RR/SR 输入，再用七个本地步骤补全 RR 异常。生成阶段只读取标准输入，无需大模型、网络服务或旧项目代码。
 
-[本次验收](docs/acceptance.md) · [33 条输出](runs/20261223T075949-b1b6cc33/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
+[本次验收](docs/acceptance.md) · [33 条输出](datasets/mini-mall/baseline/20261223T075949-b1b6cc33/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
 
 ## 首次运行
 
@@ -15,10 +15,10 @@ python -m pip install -r requirements.txt
 python datasets/mini-mall/tools/map_input.py
 python -m scene_completion.cli validate
 python -m scene_completion.cli run
-python -m scene_completion.cli verify --snapshot runs/20261223T075949-b1b6cc33
+python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261223T075949-b1b6cc33/input --snapshot datasets/mini-mall/baseline/20261223T075949-b1b6cc33
 ```
 
-最后一条复核随项目交付的运行。复核新结果时，把 --snapshot 后的目录替换成 run 打印的目录。默认输入是 datasets/mini-mall/input。项目从源码目录运行，无需全局安装。Windows PowerShell 用 `.\.venv\Scripts\Activate.ps1` 激活环境。
+最后一条使用锁定输入复核随项目交付的基线。复核本次运行请用 `python -m scene_completion.cli verify --snapshot <run 打印的目录>`，自定义输入时还需指定原来的 `--input`。默认输入是 datasets/mini-mall/input。项目从源码目录运行，无需全局安装。Windows PowerShell 用 `.\.venv\Scripts\Activate.ps1` 激活环境。
 
 ## 适配客户数据
 
@@ -37,6 +37,10 @@ python -m scene_completion.cli run --input /path/to/customer/input --runs runs/c
 
 ## 结果与续跑
 
+默认写入 `runs/<run_id>/`，多项目可指定 `--runs runs/customer`，生成 `runs/customer/<run_id>/`。同一项目续跑时保持相同的 `--runs`。CLI 仅在指定根目录查找可复用分片，规划中的工作台同时发现这两层，按清单内 project_id 归属。
+
+`runs/` 只存本机输出。[商城黄金基线](datasets/mini-mall/baseline/index.json)锁定了当时的标准输入、算法提交、38 份快照文件和校验摘要，供回归对比。运行时不要把 baseline 设为输出目录。算法版本变化后，用索引记录的代码版本复核旧基线，当前算法另起一轮比较。
+
 每轮写入独立的 runs 子目录。manifest.json 记录每个用例状态，checkpoint.json 记录执行范围、步骤版本、校验摘要和复用状态。cases 下的 01–06 为 JSONL，单用例 07 为场景数组。根目录 07_scenarios.json 汇总有效用例，complete 表明项目是否完整处理。
 
 全量与单用例运行可互相复用同一用例的有效分片。关注点、交互、模板和规则筛选需一致。较新的浅层快照不会阻断向前查找，`--fresh` 忽略缓存。程序不会向旧结果追加。未映射的用例保留 pending，其他有效用例可以先运行。校验及运行命令退出码 0 表示指定工作完成，1 表示出错，2 表示缺少预期用例。局部排查的 complete 固定为 false。
@@ -49,4 +53,4 @@ python -m pytest -q
 ruff check scene_completion tests skills datasets/mini-mall/tools
 ```
 
-当前实现覆盖七步推理、数据契约与前置适配。前端核验工作台已形成[设计规格](docs/frontend-spec.md)，尚未实现。首版不提供原文异常匹配、GT 评估、联合交易推理或 LLM 在线调用。
+当前实现覆盖七步推理、数据契约与前置适配。前端核验工作台已形成[设计规格](docs/frontend-spec.md)，尚未实现。[三方评审和指标](docs/evaluation-spec.md)规划在独立离线模块。生成阶段不接触 E / GT 评测数据，不进行联合交易推理或在线模型调用。

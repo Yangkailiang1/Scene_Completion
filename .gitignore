@@ -9,3 +9,10 @@ __pycache__/
 /Scene_completion_v2.zip
 /runs/
 /reviews/
+
+# Agent heartbeat, local review exports and offline evaluation material
+/datasets/*/agent_status.json
+/datasets/*/agent_status.json.tmp
+/exports/
+/evaluation/data/
+/evaluation/results/

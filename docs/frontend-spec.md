@@ -1,15 +1,16 @@
 # RR 异常场景核验工作台 · 前端设计规格
 
-本文件定义 V2 首版页面、配套本地服务和验收条件。当前仓库已实现[七步算法](../SPEC.md)与[数据契约](../contracts/README.md)。以下页面和服务均为拟开发内容。示例数据来自[商城验收快照](../runs/20261223T075949-b1b6cc33/07_scenarios.json)。
+本文定义 V2 页面、工作台服务、离线评审边界与验收条件。[评审与指标分册](evaluation-spec.md)与本文共同构成开发规格。当前仓库已实现[七步算法](../SPEC.md)与[数据契约](../contracts/README.md)。以下页面和服务均为拟开发内容。示例数据来自[商城验收快照](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/07_scenarios.json)。
 
 ## 1. 设计目标与旧版取舍
 
-内网 Agent 负责转换、运行、重跑与分析。页面自动观察进展，用户只需看结果、做标记、把问题交给 Agent。首版不提供手动导入、启动、重跑或修复按钮。打开页面应能回答四个问题。
+内网 Agent 负责转换、运行、重跑与分析。页面自动观察进展，用户只需看结果、做标记、把问题交给 Agent。首版不提供手动导入、启动、重跑或修复按钮。打开页面应能回答五个问题。
 
 1. 七个步骤做到了哪里，哪些用例已有可看的结果？
 2. 这条异常发生在正常路径的哪一步，系统应该怎样返回？
 3. 为什么生成它，为什么另一条没有生成？
 4. 哪些结果已经看过，哪些需要回到数据或算法排查？
+5. 新一轮改了哪些场景，原文缺失的测试异常中还有多少没有补出来？
 
 旧版采用 React、TypeScript、Vite。核对了本地旧版的工作区、结果页代码及交互对照、业务链路验收截图。下表给出 GitHub 旧版固定版本的对应入口，方便开发时查阅。
 
@@ -17,14 +18,14 @@
 |---|---|
 | [应用外壳](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/app/App.tsx)左侧是可收起的深色项目栏，顶部有工作区、最终结果、待确认等页签 | 保留项目和版本切换，主导航收敛为「运行进度」「场景核验」。待核验、存疑用预设筛选进入 |
 | [执行导航](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/execution/ExecutionNavigator.tsx)按状态筛任务，详情与任务联动 | 固定 7 步用矩阵对齐用例。每个单元格能打开该步记录及来源，省去通用任务依赖图 |
-| [交互结果](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/results/ssd/SsdResultsView.tsx)左列选交互，右侧按关注点、场景核对 E / G / GT | 保留交互定位。首屏展示本方法生成的场景、异常路径和系统返回。首版无原文匹配和 GT，隐藏三方列与评测指标 |
+| [交互结果](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/results/ssd/SsdResultsView.tsx)左列选交互，右侧按关注点、场景核对 E / G / GT | 保留交互定位。首屏展示本方法生成的场景、异常路径和系统返回。无评测产物时只看 G，已发布评测时按 G 粒度展示 E 与 RR 系统测试 GT |
 | [来源弹窗](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/results/ssd/SsdSourceDialog.tsx)支持查阅依据 | 右侧就地展开证据，支持按 ID 回看 01–06。切换证据时保留当前行和滚动位置 |
 
-首版面向内网单人核验。服务与 Agent 共享同一项目目录，浏览器通过本地页面查看。沿用浅色内容区、蓝色选中态和紧凑表格。排除客户前置抽取、在线模型、提示词和费用监控、规则编辑、多人审批、原文与 GT 评测。
+首版面向内网单人核验。服务与 Agent 共享同一项目目录，浏览器通过本地页面查看。沿用浅色内容区、蓝色选中态和紧凑表格。排除客户前置抽取、在线模型、提示词和费用监控、规则编辑、多人审批。语义抽取与对齐交给内网 Agent，正式指标交给独立离线脚本。
 
 ## 2. 页面与导航
 
-统一顶栏显示项目、运行时间及短 ID、全量或局部范围、最近同步时间。默认进入「跟随 Agent」，自动发现新输入和新一轮快照。最新活动为局部排查时，单独保留「最近完整结果」入口，禁止用局部计数覆盖全量基数。首次无快照也要展示输入准备情况。
+统一顶栏显示项目、运行时间及短 ID、全量或局部范围、最近同步时间。默认进入「跟随 Agent」，自动发现新输入和新一轮快照。最新活动为局部排查时，单独保留「最近完整结果」入口，禁止用局部计数覆盖全量基数。首次无快照也要展示输入准备情况。若只有锁定基线，提供只读示例入口，不能把基线当作 Agent 最新进展。
 
 进入场景详情、编辑备注或从历史链接打开时固定当前运行，在顶栏继续更新最新进展。新结果出现时提示「新版已到达 · 查看同一场景」。返回跟随视图后自动追上最新进展。固定版本时运行选择器显示完整 ID、筛选条件、目标步骤和已发布场景数。
 
@@ -110,11 +111,11 @@ mini-mall ▾     本轮 ▾      运行进度   [场景核验]       结果 11 
 
 例如[更新商品](../datasets/mini-mall/input/cases/UC-003.json)只生成一条输入异常。显示商品 ID、名称、价格和类型四个字段各自的校验维度及接口依据。标出来源是接口、实体还是通用提示。版本冲突通过独立业务规则查看。不能把整张接口表的其他字段混入本次检查。
 
-当前运行目录没有标准输入副本。展示项目表前比较 project_revision，展示用例原文前比较 case_revision，分别由后端按现有 digest 计算。缺失或不一致时只展示已保存分片和原指针，明确提示「该版本输入不可用」。不拿新输入解释旧场景。证据断链显示缺失的文件和 ID，保留其余可读结果。
+普通运行目录默认没有标准输入副本。基线使用随附的 input，普通运行优先查找同版本留存输入。展示项目表前比较 project_revision，展示用例原文前比较 case_revision，分别由后端按现有 digest 计算。缺失或不一致时只展示已保存分片和原指针，明确提示「该版本输入不可用」。不拿新输入解释旧场景。证据断链显示缺失的文件和 ID，保留其余可读结果。
 
 ## 3. 进度和数据一致性
 
-后端对[清单](../runs/20261223T075949-b1b6cc33/manifest.json)与[检查点](../runs/20261223T075949-b1b6cc33/checkpoint.json)做只读投影。UI 不重复运行规则。运行进度、结果完整性、人工核验分开计数。
+后端对[清单](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/manifest.json)与[检查点](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/checkpoint.json)做只读投影。UI 不重复运行规则。运行进度、结果完整性、人工核验分开计数。
 
 | 判断依据 | 页面含义 |
 |---|---|
@@ -159,25 +160,105 @@ mini-mall ▾     本轮 ▾      运行进度   [场景核验]       结果 11 
 }
 ```
 
-必填项目、任务、阶段、状态与 UTC 更新时间。可选 case_id、run_id 和简短说明。phase 取 mapping、generation、analysis，state 取 active、waiting、failed、done。按任务与更新时间去重，关联运行时校验项目一致。active 超过 2 分钟无新报告只显示上次报告时间和内容。标明「Agent 自报」，不改变清单、算法计数和核验结论。只接收公开给核验者的进度摘要，不采集对话、推理内容或密钥。
+必填项目、任务、阶段、状态与 UTC 更新时间。可选 case_id、run_id 和简短说明。phase 取 mapping、generation、analysis、extract_e、extract_gt、alignment、scoring，state 取 active、waiting、failed、done。按任务与更新时间去重，关联运行时校验项目一致。active 超过 2 分钟无新报告只显示上次报告时间和内容。标明「Agent 自报」，不改变清单、算法计数和核验结论。只接收公开给核验者的进度摘要，不采集对话、推理内容或密钥。
 
-## 4. 人工核验与 Agent 协作
+### 3.2 多项目发现与锁定基线
 
-首版唯一的业务写入是核验记录。用户打开详情即可选择「通过」「存疑」「误报」，备注可单独填写。未标记为待核验，支持撤销标记。操作后自动保存，备注停止输入约 600 ms 后保存。失败时保留草稿、自动重试并醒目提示。尚未落盘不得显示保存成功或自动切换运行。
+- `workbench/discovery.py` 对配置的 runs 根目录做限深递归，只接受 `runs/<run_id>/manifest.json` 和 `runs/<目录名>/<run_id>/manifest.json`。始终读取清单内的 project_id、run_id，校验 run_id 等于父目录名。目录名仅用于整理。禁止把 cases 下的文件、临时目录或越界符号链接当运行。
+- 以 (project_id, run_id) 建索引。两处运行摘要相同去重，内容冲突时列出冲突路径并停止自动选择，不能以后写文件覆盖。清单无效隔离展示，不拖垮其他项目。发现范围不改变 CLI 复用规则，同一项目续跑继续指向原 `--runs`。
+- 从 `datasets/<项目>/baseline/index.json` 单独发现 Git 跟踪的基线。索引的 default_run_id 指向 `baseline/<run_id>/`，保留 manifest、checkpoint、cases、根 07 以及冻结的 input。核对项目、运行、版本与 SHA-256 摘要。以「黄金基线」显示，只读、按需比较，不参与最新排序、续跑、核验写入和项目总数。与本地同 ID 的副本只算一次。Git 只锁定合成或已批准的数据。
+- [商城索引](../datasets/mini-mall/baseline/index.json)记录代码提交与摘要。基线升级先在 runs 生成全量、完成 verify 和人工验收，再增加版本及更新索引。历史版本保留，不允许用运行命令直接覆盖。黄金基线是已验收的算法产物，不能充当 GT。
+- `runs/`、`reviews/`、`exports/`、`datasets/*/agent_status.json` 和离线评测数据保留在内网本地。当前版本在 Git 中只保留规格、算法、映射工具及受控样例。
 
-每条记录独立写入 `reviews/<project_id>/<run_id>/<scenario_id>.json`，与 runs、datasets/input 分离，默认不提交 Git。由本地服务写临时文件再原子替换。以下为字段定义。
+## 4. 人工核验、漏报与归因
 
-| 字段 | 定义 |
+### 4.1 两种入口
+
+**已生成的场景。** 详情支持通过、存疑、误报、撤销标记和备注。记录存入 `reviews/<project_id>/<run_id>/<scenario_id>.json`。字段为 version、project_id、run_id、case_id、scenario_id、content_digest、status、issue_category、note、revision、updated_at。status 为 pending、passed、uncertain、false_positive。存疑和误报可选归因，通过或撤销时归因置空。
+
+**缺少的场景。** 在用例内选择 RR 请求或响应后点「记录漏报」，也可在 03 的 skipped 行点「标记误跳过」。即使 07 为空也保留入口。按 01 选定交互，允许预填对应规则，未定位到具体步骤时先提示选择。列表展示候选异常与漏报的独立计数，漏报不会增加算法生成量。
+
+每个漏报存入 `reviews/<project_id>/<run_id>/missing/<id>.json`。不要求 scenario_id，不为它补造 04 或 07 行。
+
+| 字段 | 约定 |
 |---|---|
-| version、project_id、run_id、case_id、scenario_id | 格式版本 1.0 和已校验的目标场景定位信息 |
-| status、note | pending、passed、uncertain、false_positive。缺文件视为 pending。纯文本备注可空，最多 4000 字符 |
-| revision、updated_at | 服务端递增的修订号与 UTC 时间。首次写入按版本 0，冲突返回 409，保留本地草稿并显示已存内容 |
+| version、id、project_id、run_id、case_id、step_id | 版本 1.0。id 为同一新建请求重试时保持不变的 UUID。校验引用同一轮 01 的用例与 RR 步骤 |
+| decision_id | 可选。须指向本轮相同用例、相同步骤的 03 skipped 行，展示原 explanation 和 evidence |
+| expected_group、expected_concern、expected_exception | 分组可选，期望关注点与异常描述必填。未有定义的关注点允许原文记录，不自动增加算法枚举 |
+| status、issue_category、note | open 或 withdrawn。撤销保留记录但移出有效统计。补充可选归因和备注 |
+| revision、updated_at | 与场景标记使用相同的修订和并发检查 |
 
-同一场景 ID 可能在重跑后对应不同约束或返回文案。新运行默认待核验，过去结论只读展示，提供旧版与本轮的原因、checks、挂载、返回差异。人工标记不参与生成、过滤或 verify。误报仍保留在全部候选中。
+两种记录均只写 reviews。以原子替换保存。revision 首写传 0，成功后由服务递增并记 UTC 时间，冲突返回 409 并保留草稿。备注最多 4000 字符，输入停止 600 ms 自动保存，失败可重试且不切换运行。新建漏报重试同一 ID 不重复计数。跨轮未生成项只提示可能已解决，需核实后再关闭。仅凭文字相近不自动消除。
 
-**与 Agent 对话的最短路径**。用户在 UC-003 留下「存疑，为什么版本号还有一条异常」。Agent 可直接读取该轮 reviews，与 07 按运行及场景 ID 关联，区分 `business.version_check` 和 `request_invalid`。详情提供「复制核验上下文」，包含项目、运行、用例、识别与挂载步骤、场景与规则 ID、结论、备注及相对证据路径。无需手动导出、上传或转录 JSON，页面不会主动向外发送信息。
+### 4.2 问题列表
 
-进度页同时显示生成数和核验数。核验进度 = 已标记场景数 / 本轮已发布场景数，已标记包含通过、存疑、误报。分母为零显示「暂无可核验场景」。筛选后另列当前命中数，全量与局部不合并。提供按用例、分组和关注点查看场景数与各状态数的表格，可点击数字进入对应列表。需分析指标时由 Agent 读同一批原始记录。
+进度页、核验页共用「问题」抽屉，按误报、存疑、漏报、用例、步骤、关注点、归因筛选，显示备注、修订、来源运行与证据。未选归因归为「未归因」，不强迫猜测。点数字进入同一筛选范围，可复制给内网 Agent。工作台不自动改算法，不向外发送记录。
+
+| issue_category | 首查位置 |
+|---|---|
+| mapping | 标准输入、接口路径和实体关系，回查 datasets 下本项目 tools |
+| 03_applicability | 关注点启用条件、操作白名单、跳过理由 |
+| 04_template | 异常模板、聚合及去重边界 |
+| 05_attach | 四元组元素、挂载交互、alt 切点 |
+| 06_response | 返回动作、来源和提示文案 |
+| spec_ambiguous | 原始需求歧义，保留原文依据供澄清 |
+
+### 4.3 跨轮对比与结论沿用
+
+「场景核验」顶部增加基准选择器，默认同项目上一轮同范围已发布结果，无可比运行时建议黄金基线。可选任意历史版本或 baseline。支持「仅新增」「仅变更」「仅消失」「未变化」及「全部差异」。左侧显示基准和当前的已发布数、可比范围、输入及模板版本。比较方向固定为基准 → 当前。
+
+`content_digest` 算法版本为 `scenario-content-v1`。仅选取场景中实际存在的下列字段，保留缺失与显式 null 的差异。沿用 [common.io.digest](../scene_completion/common/io.py) 的 UTF-8、键排序、紧凑 JSON、SHA-256 小写十六进制。targets、related、checks 各维度数组按字符串去重排序，prefix 必须保序。其余数组保持原序。文本逐字比较。排除运行元数据、scenario_id、candidate_id、decision_ids 及核验信息。
+
+```text
+case_id step_id group concern template_id rule_id operation targets related role
+reason validation_source checks event_id mount_step_id slot branch action
+response_source source_id response prefix
+```
+
+| 分类 | 同一项目按 scenario_id 连接 | 详情及核验 |
+|---|---|---|
+| added | 只在本轮 | 新场景待核验，列出新命中判定 |
+| removed | 只在基准 | 开放基准完整详情与历史结论，反查本轮同 case_id、step_id 下的 03 和输入变化 |
+| modified | 两边都有，摘要不同 | 按字段路径展示前后值，突出 checks、切点与处理差异，需要重审 |
+| unchanged | 两边都有，摘要相同 | 可沿用上一轮结论并显示来源，可在本轮覆盖 |
+
+- 两个全量完整快照比较全部用例，含确实增删的用例。局部、失败或未发布时只比较双方已提交且完整的共同 07 用例，并应用双方可比的交互、关注点、模板和规则筛选交集。无交集显示「不可比」。其余列为「范围外或证据不足」，不误判 removed。对不同输入版本明确标示。不同项目禁止比较。
+- 对 removed 优先按同一分组、关注点、模板、规则、操作与对象找 skipped，其次列出相关候选和 01/02 差异。输入有冻结版本才比较原值，只有摘要时仅提示版本变化。若对应步骤已移除、规则 ID 已换或来源不足则说明限制。ID 改变保持新增与消失两行，允许提示可能关联。
+- 展示基准与核验继承分离。当前轮首次核验时固定上一可比运行的核验版本，记录在 `reviews/<project_id>/<run_id>/inheritance.json`，存本次继承的状态、备注、归因、来源 run_id、revision、摘要和时间。只沿用同 ID、同摘要版本且 content_digest 相同的有效结论。缺摘要、修改、撤销或无记录均待核验。禁止跨越中间修改从更老的运行恢复旧判断。局部未覆盖的用例不参与继承。
+- 优先级为本轮显式记录（包括 pending 撤销）、冻结的沿用记录、默认待核验。切换对比基准、后来修改旧轮意见都不改变本轮统计。状态旁区分「本轮」「沿用」。漏报记录按原运行独立保存。沿用结论不能代替 E、GT 重新对齐。
+
+### 4.4 工作台统计与问题摘要
+
+`stats` 提供一轮内的描述性统计。带 project_id、run_id、scope、快照版本、核验修订和生成时间。部分结果明确标记，各阶段展示已提交用例数和缺失范围，未产出用 null，已完成零行用 0。
+
+| 统计块 | 计算规则 |
+|---|---|
+| 七步漏斗 | 01 交互、02 取数、03 判定、04 候选、05 挂载、06 处理、07 场景各自的记录数。03 分 enabled、skipped、missing_input、error。各步单位不同，不推断逐步流失率 |
+| 分布矩阵 | 每个已发布 scenario_id 只计一次，按 case_id × group × concern × template_id 分组。点击回到原列表 |
+| 输入来源 | 仅 request_invalid 为分母，按 interface、entity、generic 显示计数和占比。可与基准比较百分点，generic 增多时定位受影响交互，不能直接认定映射错误 |
+| 跳过原因 | 03 的 skipped 按 group、concern、template_id 和 explanation 原文计频次，保留 decision_id 和来源 |
+| 人工核验 | N 为已发布场景，R=通过+存疑+人工误报，含有效沿用。显示 R/N 和待核验 N−R。人工通过率、存疑率、误报率分别除以 R，零分母显示不适用。分别列出本轮与沿用数 |
+| 人工漏报和归因 | 有效漏报按 open 的唯一 ID 计数，单列其中有 decision_id 的误跳过数。按问题类型 × issue_category 交叉计数。漏报不进入 N 或 R，不能用人工标签代替测试集 FP、FN |
+
+`diff` 返回双方版本、可比范围与排除项、四类总数、每个场景分类和字段差异，按 group × concern 列出两侧数量、增减与变更数。基准数=消失+变更+未变，当前数=新增+变更+未变。关注点重分类时同时显示转入、转出。
+
+`review_digest` 每次生成一份结构化 JSON，包含元数据、有效误报、存疑、open 漏报、来源修订和按 ID 去重的记录、证据字典。普通问题串联 07→04/05/06→03→02→01，展开所有 decision_ids。误跳过以 03→02→01 为起点，无判定的漏报列出同交互可用的 01–03 记录。未生成的下游标明 absent，不拼造场景。证据包含相对文件、JSON Pointer、对应版本和原值。证据不足记录具体原因。只读核验所需路径，默认不含整份客户文件或评测集。
+
+### 4.5 按 G 粒度查看三方评审
+
+核验页增设「生成结果」「跨轮对比」「三方评审」视图。进度栏在 G 发布后可继续展示内网 Agent 的 E 抽取、GT 抽取、对齐及计分状态。没有评测产物时显示「未评估」，不阻塞 G 查看。自动选择与本轮 G 版本一致的最新已发布评审。历史评测可固定版本查阅。
+
+```text
+三方评审    关注点层  [场景层]    用例交互 ▾     仅看未对应 □
+漏报率   分子 / 分母             生成有效率   分子 / 分母
+原文已有 E         方法生成 G（主行）    RR 系统测试 GT      对应依据
+名称必填           输入校验失败          名称为空             原文已有
+                                        价格超过上限         同一 G 内新增
+商品不存在         未生成                商品不存在           仅 GT，原文已有
+无                 未生成                无权限               仅 GT，原文缺失
+```
+
+一条 G 在该层只占一行，单元格支持多份证据展开和回查真实失败位置。无 G 也保留 GT、独立 E 和待定位条目。分层展示漏报率、生成有效率与未评估数量，点分子分母进入对应明细。可切换「有 G 且有 GT」「仅 G」「仅 GT」，另有 E 独立项和待确认区。详细的 Agent 交付、归组规则、指标分母与手算验收见[三方评审规格](evaluation-spec.md)。人工核验反馈独立保存，由内网 Agent 复核后另发评审版本。
 
 ## 5. 项目结构与技术边界
 
@@ -191,9 +272,21 @@ mini-mall ▾     本轮 ▾      运行进度   [场景核验]       结果 11 
 Scene_completion_v2/
 ├── scene_completion/                  现有七步算法与 CLI
 ├── contracts/                         现有算法契约
-├── datasets/<project>/                标准输入、可选映射报告和 Agent 状态
-├── runs/<run_id>/                     算法产物，只读
-├── reviews/<project>/<run>/<scene>.json  本地人工记录
+├── datasets/<project>/
+│   ├── input/、tools/、source/           映射及标准输入
+│   ├── baseline/index.json            锁定运行索引
+│   ├── baseline/<run_id>/             只读验收快照及冻结 input/
+│   └── agent_status.json              可选心跳，本地忽略
+├── runs/[<project>/]<run_id>/         两种深度的本地输出
+├── reviews/<project>/<run>/
+│   ├── <scenario_id>.json             本轮显式标记
+│   ├── inheritance.json                冻结的沿用记录
+│   └── missing/<id>.json              人工漏报或误跳过
+├── exports/                           可选本地问题摘要
+├── evaluation/                        离线评审，禁止生成模块反向依赖
+│   ├── schemas/、alignment/            评测契约、Agent 结果校验与归组
+│   ├── metrics/、reports/              两层计分、三类清单
+│   └── data/、results/                 内网本地数据，默认忽略
 ├── frontend/
 │   ├── package.json、package-lock.json、vite.config.ts
 │   ├── src/
@@ -203,7 +296,9 @@ Scene_completion_v2/
 │   │   │   ├── progress/              Agent 进展、七步矩阵、步骤明细
 │   │   │   ├── scenarios/             用例导航、筛选、场景列表和详情
 │   │   │   ├── trace/                 SSD 分支、四元组和证据定位
-│   │   │   └── review/                核验标记、备注、统计和历史对照
+│   │   │   ├── review/                核验标记、漏报、归因和问题列表
+│   │   │   ├── comparison/            跨轮场景差异和统计
+│   │   │   └── evaluation/            三方证据与指标明细
 │   │   ├── shared/                    API 类型、请求、轮询和通用组件
 │   │   └── styles/                    布局、颜色和可访问性
 │   ├── tests/                         组件与浏览器流程测试
@@ -215,10 +310,15 @@ Scene_completion_v2/
 │   ├── snapshots.py                   检查点一致性及已提交分片索引
 │   ├── scenarios.py                    分页、筛选和统计
 │   ├── trace.py                        ID 关联、版本核对及指针解析
-│   ├── reviews.py                      核验记录、冲突处理
+│   ├── reviews.py                      核验、漏报、继承和冲突处理
+│   ├── stats.py、diff.py               统计与内容摘要对比
+│   ├── review_digest.py                问题摘要与证据拼装
+│   ├── evaluation_reader.py            只读已发布的离线评测
+│   ├── cli.py                          独立分析入口，与 API 共用服务
 │   └── schemas/                        接口、核验记录及 Agent 状态契约
 ├── tests/workbench/                    API 与文件一致性测试
-└── docs/frontend-spec.md               本文
+├── tests/evaluation/                   分层计分、证据隔离与审核样例
+└── docs/                              frontend-spec.md、evaluation-spec.md
 ```
 
 前端仅通过 API 访问数据。服务复用现有 FILES、digest、Schema 和指针解析规范，避免手写第二套规则。静态文件与本地服务一起交付，服务可随内网环境启动，建议入口 `python -m workbench --root .`，由部署方配置。浏览器打开固定地址即可观察后续任务。
@@ -237,9 +337,37 @@ Scene_completion_v2/
 | GET R/scenarios | 支持 case_id、step_id、视角、group、concern、template_id、status、q 筛选。返回总数、匹配数、场景摘要和标记 |
 | GET R/scenarios/{scenario_id} | 07 场景、当前核验记录与同 ID 的历史记录摘要 |
 | GET R/scenarios/{scenario_id}/trace | 关联的 01–06 行、命中证据、输入可用性及断链提示 |
-| PUT R/scenarios/{scenario_id}/review | 只接收 status、note、revision，服务端补足身份字段并返回新版本 |
+| PUT R/scenarios/{scenario_id}/review | 只接收 status、issue_category、note、revision，服务端校验并写入内容摘要和新版本 |
 
 接口以现有版本和 ID 为准，复用旧分片时在本轮内追溯。未知资源返回 404，阶段尚未提交或修订冲突返回 409，无效参数返回 422。错误携带 code、message 与相关 ID，避免返回机器绝对路径。限制同源访问，默认仅监听本机回环地址。只在已发现项目、运行与场景中解析 ID，拒绝越界路径及符号链接逃逸。全程按纯文本渲染需求、异常和备注。
+
+### 5.2 核验与多轮分析接口
+
+沿用 R 前缀。运行选择值支持普通 run_id、`baseline`（索引默认项）或 `baseline:<run_id>`。后端按索引解析引用，不接受任意文件路径。所有统计和查询返回本次实际使用的版本及范围。写请求仅针对本地普通运行。
+
+| 方法及路径 | 输入与输出 |
+|---|---|
+| GET /projects/{project_id}/baselines | 基线版本、默认项、验证状态及来源提交 |
+| GET R/missing | 按 case_id、step_id、decision_id、status、issue_category 查询漏报 |
+| PUT R/missing/{id} | 按 §4.1 新增、修订、撤销或恢复，返回完整记录及新 revision |
+| GET R/issues | 合并误报、存疑、漏报，支持类型、归因和位置筛选，返回核验上下文 |
+| GET R/stats | 七步统计、分布、输入来源、跳过频次和人工核验摘要 |
+| GET R/diff?base=baseline | R 为当前，base 为基准。可按四类变更、用例和关注点查询。removed 提供基准详情和本轮排查线索 |
+| GET R/review_digest | 返回同一修订时点的整份问题摘要，含证据字典和未解析原因，默认不分页 |
+| GET R/evaluations | 属于该 G 的离线评审版本、来源版本、阶段进度、可用性 |
+| GET R/evaluations/{eval_id}/rows | 按层级、用例、关注点、三类清单、未决状态和计分集合查询三方表及原始引用 |
+| GET R/evaluations/{eval_id}/metrics | 分层和项目指标、分子分母、未评估原因及下钻键。未发布时只显示进度 |
+
+内网 Agent 通过独立入口读取与页面同一组结果。下列为拟实现命令契约，当前不可执行。常规分析由 Agent 自动调用，页面无启动按钮。
+
+```sh
+python -m workbench.cli stats --project mini-mall --run RUN_ID
+python -m workbench.cli diff --project mini-mall --base baseline --run RUN_ID
+python -m workbench.cli diff --project mini-mall --base OLD_RUN_ID --run NEW_RUN_ID
+python -m workbench.cli review_digest --project mini-mall --run RUN_ID --out exports/issues.json
+```
+
+命令默认向 stdout 输出一个 UTF-8 JSON 对象，诊断写 stderr。可选 --out 使用原子写入，禁止覆盖算法、基线和评测来源。退出码 0 表示成功，1 表示无法校验或读写，2 表示来源未就绪或无可比范围。API 与 CLI 共用读取及统计函数，不相互调用命令行。
 
 ## 6. 验收用例
 
@@ -253,8 +381,20 @@ Scene_completion_v2/
 | Agent 只排查 UC-003 至 04 | 目标进度 4/4，其余四例未选中。04 候选不记作 07 场景。仍能打开前次完整的 33 条结果 |
 | Agent 重跑 UC-003 到 07 | 显示局部运行 11 条，完整性为 false，单例执行可成功。复用步骤和新执行步骤可区分 |
 | 从空白核验记录为三条场景各打一个不同标记 | 已核验 3/33，待核验 30。刷新后保留，Agent 可按场景 ID 定位备注。修改前后 runs 文件摘要相同 |
-| 编辑时产生新版，或同一条备注在另一个标签页被保存 | 保持当前运行和草稿，提示新版或写入冲突。新一轮同 ID 场景默认待核验 |
+| 编辑时产生新版，或同一条备注在另一个标签页被保存 | 保持当前运行和草稿，提示新版或写入冲突。同 ID 且摘要一致的场景可沿用核验结论，摘要变更则待核验 |
 | 输入已变化、证据缺失、清单更新或服务断连 | 不展示错版依据，不清空上次视图，状态恢复后自动同步 |
 | 使用[契约样例](../examples/contract/)以及[外部调用测试](../tests/test_pipeline.py)中的 test_external_alt_and_sr_cut 分别产生运行 | 覆盖外部超时、LLM 输入异常、紧密关系和实体间业务约束。能从一条场景追溯全部判定依据 |
 
-建议实现顺序为只读运行发现和矩阵、场景列表和 SSD、证据追溯、人工核验与统计，最后做内网打包及持续刷新测试。每一步都使用已有快照验收，算法 CLI 和原有 38 项回归测试应继续通过。
+### 多轮迭代专项验收
+
+| 用例 | 通过条件 |
+|---|---|
+| 平铺和两级运行目录、同 ID 重复、错误目录名 | 正确按清单归属，重复去重，冲突提示，基线不抢占实时进度 |
+| 旧版 A、B、C，新版 B、C、D。B 只变 decision_ids，C 更改 response | 四类各 1。B 沿用，C 重审，A 可查旧详情和当前跳过证据，D 待核验。切换基准不改统计 |
+| 仅重跑 UC-003，其他用例没有本轮 07 | 其他用例均列范围外，不报消失。仅完成 04 时不能给出 07 差异结论 |
+| 在 UC-003 垂直越权 skipped 行登记漏报 | 记录定位到 03→02→01，可撤销，问题数增减，场景总数保持 33。跨用例 decision_id 被拒绝 |
+| 用商城基线校对 stats | 七步依次为 10、45、90、33、33、33、33。输入来源 interface 为 5/5。无人工标记时人工比率不适用 |
+| 页面和 CLI 读取同一修订 | stats、diff、review_digest 内容一致。核验包无伪造分支，输入变动后无错版证据 |
+| 按[三方计分样例](evaluation-spec.md)复算 | 场景漏报率 1/3，关注点漏报率 1/2，两层生成有效率均为 2/3。无 GT 显示未评估 |
+
+本轮交付限于规格、基线和回归保护。确认后再开发 workbench、frontend 与 evaluation。每一步确保算法 CLI 和原有 38 项回归测试继续通过。

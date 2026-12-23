@@ -2,7 +2,9 @@
 
 2026-12-23，Python 3.14，jsonschema 4.26.0。商城五个用例全部完成，生成 **33 条 RR 候选异常场景**。这是合成数据的功能验收，未使用评测集计分。
 
-[标准输入](../datasets/mini-mall/input/project.json) · [映射依据](../datasets/mini-mall/mapping_report.json) · [运行清单](../runs/20261223T075949-b1b6cc33/manifest.json) · [完整场景](../runs/20261223T075949-b1b6cc33/07_scenarios.json)
+[标准输入](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/input/project.json) · [映射依据](../datasets/mini-mall/mapping_report.json) · [运行清单](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/manifest.json) · [完整场景](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/07_scenarios.json)
+
+[基线索引](../datasets/mini-mall/baseline/index.json)记录源码提交、版本标识及逐文件校验值。验收输出与同期标准输入一起锁定。33 条指算法生成量，本次没有使用 E 或 GT 计算效果指标。
 
 ## 五个用例的结果
 
@@ -10,11 +12,11 @@
 
 | 用例 | 其他候选 | 合计 |
 |---|---|---:|
-| [创建商品](../runs/20261223T075949-b1b6cc33/cases/UC-001/07_scenarios.json) | 未保存退出、同商家名称重复、服务商品价格低于 1 | 5 |
-| [查询商品列表](../runs/20261223T075949-b1b6cc33/cases/UC-002/07_scenarios.json) | 空列表 | 3 |
-| [更新商品](../runs/20261223T075949-b1b6cc33/cases/UC-003/07_scenarios.json) | 水平越权、未改动提交、未保存退出、对象不存在、名称重复、非草稿、修改不可变类型、服务商品价格违规、版本校验未通过 | 11 |
-| [删除商品](../runs/20261223T075949-b1b6cc33/cases/UC-004/07_scenarios.json) | 水平越权、二次确认、对象不存在、非草稿、版本校验未通过 | 7 |
-| [发布商品](../runs/20261223T075949-b1b6cc33/cases/UC-005/07_scenarios.json) | 二次确认、非草稿、价格未达发布条件、名称为空、版本校验未通过 | 7 |
+| [创建商品](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/cases/UC-001/07_scenarios.json) | 未保存退出、同商家名称重复、服务商品价格低于 1 | 5 |
+| [查询商品列表](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/cases/UC-002/07_scenarios.json) | 空列表 | 3 |
+| [更新商品](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/cases/UC-003/07_scenarios.json) | 水平越权、未改动提交、未保存退出、对象不存在、名称重复、非草稿、修改不可变类型、服务商品价格违规、版本校验未通过 | 11 |
+| [删除商品](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/cases/UC-004/07_scenarios.json) | 水平越权、二次确认、对象不存在、非草稿、版本校验未通过 | 7 |
+| [发布商品](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/cases/UC-005/07_scenarios.json) | 二次确认、非草稿、价格未达发布条件、名称为空、版本校验未通过 | 7 |
 
 ## 证据及取舍
 
@@ -27,7 +29,7 @@
 
 ## 工程验证
 
-- 38 项 pytest 测试通过。覆盖全部七个入口、前置工具分步交付、Skill 校验、权限白名单、三类输入来源、外部响应与超时、跨实体业务规则、共同祖先、级联和解绑。
+- 原有 38 项 pytest 测试通过。新增 1 项锁定基线完整性与同版本重算测试，现共 39 项。覆盖全部七个入口、前置工具分步交付、Skill 校验、权限白名单、三类输入来源、外部响应与超时、跨实体业务规则、共同祖先、级联和解绑。
 - 对比修复前后，全量 33 个 candidate_id 和 scenario_id 均保持一致。仅 5 条输入异常的原因、校验维度和判定引用发生变化，其他 28 条场景内容一致。
 - 通过全量到单用例单步、单用例到全量续跑，以及浅层和损坏快照回退测试。未选中用例保留 pending，局部结果通过 verify。同一接口的不同请求分别按 input_fields 筛选，旧输入和空数组分别验证。
 - 验证运行中断、损坏分片、单个用例变动、全局顺序变动、模板变动、非法引用、筛选隔离和跨轮 ID 稳定性。原有契约样例的 17 个场景 ID 与重新生成结果一致。
