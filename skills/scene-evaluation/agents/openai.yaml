@@ -1,0 +1,4 @@
+interface:
+  display_name: "场景三方评审"
+  short_description: "独立抽取原文和系统测试证据，按生成场景匹配并发布两项离线指标"
+  default_prompt: "使用 $scene-evaluation 对冻结的 G 进行三方评审。"

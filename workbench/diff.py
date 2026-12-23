@@ -139,6 +139,8 @@ def compare(a, b):
             if v:
                 counter = stats[v["group"], v["concern"]]
                 counter[key] += 1
+                if kind == "modified" and (x["group"], x["concern"]) != (y["group"], y["concern"]):
+                    counter["transfer_in" if key == "after" else "transfer_out"] += 1
                 if kind == "modified" and (
                     key == "after" or (x["group"], x["concern"]) != (y["group"], y["concern"])
                 ):
@@ -168,6 +170,8 @@ def compare(a, b):
                 after=v["after"],
                 delta=v["after"] - v["before"],
                 modified=v["modified"],
+                transfer_in=v["transfer_in"],
+                transfer_out=v["transfer_out"],
             )
             for (g, c), v in stats.items()
         ],

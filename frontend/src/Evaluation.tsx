@@ -1,8 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Row, Context, useRead, Empty, Warn, Json, name } from "./common";
+import { missing } from "./Issues";
 export function Evaluation({ ctx }: { ctx: Context }) {
   const root = ctx.root + "/evaluations";
-  const published = useRead<Row[]>(root, ctx.version);
+  const [tick, reload] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) reload((n) => n + 1);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const published = useRead<Row[]>(root, ctx.version + tick);
+  const [cid, caseFilter] = useState(""),
+    [step, stepFilter] = useState("");
   const [chosen, choose] = useState(""),
     [cat, filter] = useState(""),
     [group, set] = useState(""),
@@ -13,7 +23,11 @@ export function Evaluation({ ctx }: { ctx: Context }) {
       ? root +
           "/" +
           id +
-          "/rows?category=" +
+          "/rows?case_id=" +
+          encodeURIComponent(cid) +
+          "&step_id=" +
+          encodeURIComponent(step) +
+          "&category=" +
           cat +
           "&set=" +
           group +
@@ -73,19 +87,42 @@ export function Evaluation({ ctx }: { ctx: Context }) {
         ))}
       </div>
       <div className="row wrap">
-        {["", "matched", "only_g", "only_gt", "only_e"].map((k, i) => (
-          <button
-            key={k}
-            aria-pressed={cat === k && !group}
-            onClick={() => {
-              select("");
-              filter(k);
-            }}
-          >
-            {["全部", "G 与 GT 对应", "仅 G", "仅 GT", "独立 E"][i]}
-          </button>
-        ))}
+        {["", "matched", "only_g", "only_gt", "only_e", "pending"].map(
+          (k, i) => (
+            <button
+              key={k}
+              aria-pressed={cat === k && !group}
+              onClick={() => {
+                select("");
+                filter(k);
+              }}
+            >
+              {["全部", "G 与 GT 对应", "仅 G", "仅 GT", "独立 E", "待确认"][i]}
+            </button>
+          ),
+        )}
         {group && <strong>计分集合 {group}</strong>}
+        <select
+          aria-label="评审用例"
+          value={cid}
+          onChange={(e) => {
+            caseFilter(e.target.value);
+            next(0);
+          }}
+        >
+          <option value="">全部用例</option>
+          {ctx.progress.cases.map((v: Row) => (
+            <option key={v.case_id}>{v.case_id}</option>
+          ))}
+        </select>
+        <input
+          placeholder="交互 ID"
+          value={step}
+          onChange={(e) => {
+            stepFilter(e.target.value);
+            next(0);
+          }}
+        />
         <small>{d?.matched || 0} 行</small>
       </div>
       <div className="scroll">
@@ -116,7 +153,33 @@ export function Evaluation({ ctx }: { ctx: Context }) {
                 ))}
                 <td>
                   {x.case_id} · {x.step_id}
+                  <p>
+                    {x.reason ||
+                      (x.sets.includes("H")
+                        ? "原文缺失，已补全"
+                        : x.sets.includes("M")
+                          ? "原文缺失，未生成"
+                          : x.matches.some(
+                                (m: Row) =>
+                                  m.pair === "GT_E" && m.status === "full",
+                              )
+                            ? "原文已有"
+                            : "")}
+                  </p>
                   <Json title="匹配依据" data={x.matches} />
+                  {x.category === "only_gt" && !ctx.progress.baseline && (
+                    <button
+                      onClick={() =>
+                        missing(ctx, {
+                          case_id: x.case_id,
+                          step_id: x.step_id,
+                          expected_exception: x.gt[0].condition,
+                        })
+                      }
+                    >
+                      登记漏报
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

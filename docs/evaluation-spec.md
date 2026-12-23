@@ -148,3 +148,11 @@ evaluation/
 | rows、pending | 稳定行 ID、G/E/GT 场景 ID 数组、关联判定、原始失败位置、计分资格与原因。未决项注明下一步需要的证据，区分范围外与待确认 |
 
 Agent 逐用例提交，每批校验来源 ID、版本、成员与关系端点、未决项和重复计分，最后原子发布清单。仅当 G、来源版本、评测范围及匹配规则均一致时才可复用结果。旧报告若同时包含关注点评分，只能提取场景明细供复查，禁止将旧关注点关系或分数导入本版。跨轮比较先列出来源、用例范围与策略变化，不同版本分栏展示。历史 E、GT 不进入生成包，基线只锁定 G 及其标准输入。评测输入和结果默认受 Git 忽略。
+
+## 5. 执行入口与发布
+
+详见[内网评测 Skill](../skills/scene-evaluation/SKILL.md)与[评测专用 Schema](../evaluation/schemas/)。执行顺序为 `python -m evaluation.cli` 的 prepare、candidates、validate、score。准备阶段在 evaluation/data 的项目与批次目录中冻结 G。抽取完成后才向对齐任务提供 G。候选命令给出同一 RR 请求的场景对，跨步骤或共用服务的额外对应由 Agent 提交。
+
+- e.jsonl、gt.jsonl 每条为原始证据，kind 取 input_validation、independent、pending 或 excluded。脚本将证据按 §2 合并成发布目录中的成员数组。输入异常仅按请求归并，独立场景默认以证据 id 为单位，可显式用 unit_id 归并同义副本。
+- matches.jsonl 只提交独立场景的对应。脚本自动建立输入异常对应。若已确认 G_E 与 GT_G 却未单独说明该对 GT_E，保留待确认项，不推断净增。completion.json 明示来源完整性和比对完成性，缺失资料不能标为完成。
+- 评审结果以 eval_id 原子发布。未完成的条目保留证据和修订状态。工作台只展示归属、G 内容摘要和评审文件摘要均通过校验的版本。历史版本保留，禁止原地覆盖。

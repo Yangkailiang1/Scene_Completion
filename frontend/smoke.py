@@ -11,7 +11,8 @@ from threading import Thread
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
-from scene_completion.common.io import ROOT
+from evaluation.cli import evaluate, prepare
+from scene_completion.common.io import ROOT, read, write
 from scene_completion.engine import run
 from workbench.api import create_app
 
@@ -19,7 +20,7 @@ from workbench.api import create_app
 def check(root):
     for part in ("datasets/mini-mall/input", "datasets/mini-mall/baseline", "frontend/dist"):
         copytree(ROOT / part, root / part)
-    run(root / "datasets/mini-mall/input", root / "runs")
+    dest = run(root / "datasets/mini-mall/input", root / "runs")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         server = uvicorn.Server(uvicorn.Config(create_app(root), log_level="error"))
@@ -61,6 +62,39 @@ def check(root):
                     expect(p.locator(".list button")).to_have_count(33)
                     click("三方评审")
                     expect(p.locator(".empty")).to_contain_text("未评估")
+                    # Only temporary fixtures, never a published customer assessment.
+                    d = prepare(root, "mini-mall", dest.name, "smoke")
+                    g = next(
+                        v
+                        for v in read(d / "frozen.json")["scenarios"]
+                        if v["template_id"] == "request_invalid"
+                    )
+                    for ch in ("e", "gt"):
+                        write(
+                            d / (ch + ".jsonl"),
+                            [
+                                dict(
+                                    id=ch,
+                                    case_id=g["case_id"],
+                                    step_id=g["step_id"],
+                                    source_id=ch,
+                                    test_id="T1",
+                                    kind="input_validation",
+                                    condition="参数错误" if ch == "e" else "价格越界",
+                                    expected="拒绝",
+                                    refs=["fixture#1"],
+                                )
+                            ],
+                        )
+                    write(
+                        d / "completion.json",
+                        dict(e_complete=True, gt_complete=True, alignment_complete=True),
+                    )
+                    evaluate(root, "mini-mall", "smoke", "score", "smoke-1")
+                    expect(p.locator(".metric").last).to_contain_text("3.03%", timeout=12000)
+                    click("G 与 GT 对应")
+                    expect(p.locator(".evidence tbody tr")).to_have_count(1)
+                    expect(p.locator(".evidence")).to_contain_text("原文已有")
                     p.reload()
                     p.get_by_text("问题 2", exact=False).first.click()
                     expect(p.get_by_role("dialog")).to_contain_text("更新备注")

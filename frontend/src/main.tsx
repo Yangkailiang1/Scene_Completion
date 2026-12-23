@@ -256,6 +256,13 @@ function Desk({
         {live && Object.keys(live.errors).length > 0 && (
           <Json title="映射失败的用例" data={live.errors} />
         )}
+        {live?.unknown && <Warn text="暂无新进展，进程状态未知" />}
+        {live?.pending.length > 0 && (
+          <Json
+            title={"待交付用例 · " + live?.pending.length}
+            data={live?.pending}
+          />
+        )}
         {live?.agent && (
           <p>
             Agent 自报 · {live.agent.phase}　

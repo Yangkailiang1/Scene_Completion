@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "pair",
+    "left_id",
+    "right_id",
+    "status",
+    "reason",
+    "evidence_refs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "left_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "right_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "pair": {
+      "enum": [
+        "G_E",
+        "GT_G",
+        "GT_E"
+      ]
+    },
+    "status": {
+      "enum": [
+        "full",
+        "none",
+        "pending"
+      ]
+    },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "origin": {
+      "enum": [
+        "agent",
+        "human"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

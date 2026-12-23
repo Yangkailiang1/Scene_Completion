@@ -13,3 +13,7 @@ description: 将客户已有 RR/SR、SSD、接口表、实体及业务规则映�
 4. 输出 `input/project.json`，随后逐用例校验并原子提交 `input/cases/<id>.json`，不覆盖有效的其他用例。将来源、待处理清单、错误及决策保存在输入目录外的 mapping_report.json。共享表变更后重新校验全部已交付用例。
 5. 运行 `python skills/scene-input-mapping/scripts/validate_input.py datasets/<项目>/input`。退出码 1 时按文件和字段修复映射，2 表示仍有未交付用例，允许先跑已完成部分。若关键映射的证据冲突，报告具体缺口，不猜测。只为缺失或错误的用例重跑映射。
 6. 交付转换命令、输入目录、报告及通过校验的用例数。需要验证异常生成时再调用 `python -m scene_completion.cli run --input datasets/<项目>/input`，用 `verify --snapshot <运行目录>` 复核。保持算法契约独立于映射工具。
+
+## 向工作台报告进度
+
+运行目录和输入文件会自动发现。可按 docs/frontend-spec.md §3.1 的结构，原子更新 datasets 下项目目录的 agent_status.json，放在 input 之外。状态只包含可公开给核验者的任务、阶段、进度、时间和简短说明，勿传入原始文档、密钥或内部对话。完成后写 done，失败时写 failed 并指出待修复的文件。评测阶段另用 scene-evaluation。

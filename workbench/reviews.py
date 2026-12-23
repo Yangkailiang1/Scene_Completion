@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from scene_completion.common.io import write
 
 from .diff import VERSION, content_digest
-from .storage import LOCK, ensure, get, now, safe
+from .storage import LOCK, Error, ensure, get, now, safe
 from .trace import find
 
 
@@ -46,9 +46,13 @@ class Book:
             return None
         ids = self.db.ids(self.s.project)
         for rid in ids[ids.index(self.s.id) + 1 :]:
-            old = self.db.snapshot(self.s.project, rid)
-            if old.scope == self.s.scope and old.output and not old.stale:
-                return old
+            try:
+                old = self.db.snapshot(self.s.project, rid)
+            except Error:
+                # A broken previous version must not hide the current run or revive older reviews.
+                return None
+            if old.scope == self.s.scope and old.output:
+                return None if old.stale else old
 
     def inherited(self, freeze=False):
         if self.s.locked:

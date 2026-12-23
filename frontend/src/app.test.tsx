@@ -28,6 +28,7 @@ const interactions = [
 ];
 const row = {
   reason: "退出",
+  slot: "receiver",
   response: "确认离开",
   branch: { position: "before", after_step_id: null },
   mount_step_id: "S",

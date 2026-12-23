@@ -747,3 +747,10 @@ pre {
     margin: 0;
   }
 }
+.actors .focus,
+.msg .focus {
+  background: #e1eaff;
+  color: #1648bf;
+  border-color: #7ca5fb;
+  font-weight: 650;
+}

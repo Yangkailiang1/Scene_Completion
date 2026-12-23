@@ -67,8 +67,8 @@ def create_app(root=ROOT):
         return Book(db, db.snapshot(pid, ref))
 
     @app.get(P)
-    def projects(db=Depends(catalog)):
-        return dict(
+    def projects(request: Request, db=Depends(catalog)):
+        data = dict(
             items=[
                 {
                     k: v
@@ -80,9 +80,13 @@ def create_app(root=ROOT):
             warnings=db.warnings,
         )
 
+        return conditional(data, request)
+
     @app.get(PROJECT + "/live")
     def live(pid: str, request: Request, db=Depends(catalog)):
-        data = db.live(pid)
+        return conditional(db.live(pid), request)
+
+    def conditional(data, request):
         tag = '"' + digest(data) + '"'
         headers = {"ETag": tag, "Cache-Control": "no-cache"}
         if request.headers.get("if-none-match") == tag:

@@ -28,6 +28,9 @@ export function SSD({
       ? 14 + (72 * actors.indexOf(id)) / (actors.length - 1)
       : 50;
   const [full, toggle] = useState(false);
+  const actor = interactions.find((i) => i.step_id === r.mount_step_id)?.[
+    r.slot
+  ];
   const alt = (
     <div className="alt">
       <b>alt</b> {name(r.branch.position)} ·{" "}
@@ -56,7 +59,11 @@ export function SSD({
       <div className="diagram">
         <div className="actors">
           {actors.map((id) => (
-            <b key={id} style={{ left: x(id) + "%" }}>
+            <b
+              key={id}
+              className={actor === id ? "focus" : ""}
+              style={{ left: x(id) + "%" }}
+            >
               {id}
             </b>
           ))}
@@ -77,9 +84,16 @@ export function SSD({
                   <small>
                     {i.step_id} {selected ? "· 挂载交互" : ""}
                   </small>
-                  {i.operations
-                    .map((o: Row) => o.operation + " " + o.target)
-                    .join("、") || "正常返回"}
+                  <span
+                    className={
+                      selected && r.slot.startsWith("data") ? "focus" : ""
+                    }
+                  >
+                    {i.operations
+                      .map((o: Row) => o.operation + " " + o.target)
+                      .join("、") ||
+                      (i.kind === "response" ? "正常返回" : "请求")}
+                  </span>
                   <svg width="100%" height="14">
                     <line
                       x1={a + "%"}

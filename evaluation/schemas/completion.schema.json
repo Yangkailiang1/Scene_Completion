@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "e_complete",
+    "gt_complete",
+    "alignment_complete"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "e_complete": {
+      "type": "boolean"
+    },
+    "gt_complete": {
+      "type": "boolean"
+    },
+    "alignment_complete": {
+      "type": "boolean"
+    },
+    "parent_eval_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "service_groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "members",
+          "identity",
+          "reason"
+        ],
+        "properties": {
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          },
+          "identity": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  }
+}

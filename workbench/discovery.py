@@ -88,11 +88,7 @@ class Catalog:
             except INVALID:
                 self.warnings.append(f"{folder.name} 项目或基线索引无效")
         for base in dirs(safe(self.root, "runs")):
-            paths = (
-                [base]
-                if (base / "manifest.json").exists()
-                else [d for d in dirs(base) if d.name != "cases"]
-            )
+            paths = [base, *(d for d in dirs(base) if d.name != "cases")]
             for path in paths:
                 try:
                     f = safe(path, "manifest.json")
@@ -218,6 +214,11 @@ class Catalog:
             warnings=list(self.warnings),
             mapping=None,
         )
+        if runs:
+            last = runs[0]
+            pending = last["complete"] is None
+            idle = datetime.now(timezone.utc).timestamp() - last["updated"] / 1000
+            result["unknown"] = pending and last["requested_until"] == 7 and idle > 120
         if pid not in self.folders:
             return result
         folder = self.folders[pid]

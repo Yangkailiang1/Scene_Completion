@@ -4,6 +4,19 @@
 
 [本次验收](docs/acceptance.md) · [33 条输出](datasets/mini-mall/baseline/20261223T075949-b1b6cc33/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
 
+## 核验工作台
+
+交付 ZIP 已包含前端，Git 检出后先执行 `(cd frontend && npm ci && npm run build)`。在项目虚拟环境中安装服务并启动。
+
+```sh
+python -m pip install -r requirements-workbench.txt
+python -m workbench
+```
+
+打开 [本地工作台](http://127.0.0.1:8765)。无本地运行时可查看只读基线，Agent 运行后可跟随进度、核对分支、记录问题和对比历史。运行说明及接口见[工作台手册](docs/workbench.md)和[前端规格](docs/frontend-spec.md)。
+
+三方评审先生成 G，再按[评测 Skill](skills/scene-evaluation/SKILL.md)独立抽取原文 E 和 RR 系统测试 GT。离线脚本只匹配异常场景，计算[场景漏报率及生成有效率](docs/evaluation-spec.md)。没有测试证据时显示未评估。
+
 ## 首次运行
 
 在项目根目录执行，使用 Python 3.12 或更高版本。当前工作区已创建 .venv，其他机器重新创建环境。内网安装可将 pip 参数改为 `--no-index --find-links <对应平台的离线包目录>`。
@@ -37,7 +50,7 @@ python -m scene_completion.cli run --input /path/to/customer/input --runs runs/c
 
 ## 结果与续跑
 
-默认写入 `runs/<run_id>/`，多项目可指定 `--runs runs/customer`，生成 `runs/customer/<run_id>/`。同一项目续跑时保持相同的 `--runs`。CLI 仅在指定根目录查找可复用分片，规划中的工作台同时发现这两层，按清单内 project_id 归属。
+默认写入 `runs/<run_id>/`，多项目可指定 `--runs runs/customer`，生成 `runs/customer/<run_id>/`。同一项目续跑时保持相同的 `--runs`。CLI 仅在指定根目录查找可复用分片，工作台同时发现这两层，按清单内 project_id 归属。
 
 `runs/` 只存本机输出。[商城黄金基线](datasets/mini-mall/baseline/index.json)锁定了当时的标准输入、算法提交、38 份快照文件和校验摘要，供回归对比。运行时不要把 baseline 设为输出目录。算法版本变化后，用索引记录的代码版本复核旧基线，当前算法另起一轮比较。
 
@@ -50,7 +63,8 @@ python -m scene_completion.cli run --input /path/to/customer/input --runs runs/c
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
-ruff check scene_completion tests skills datasets/mini-mall/tools
+ruff check .
+ruff format --check .
 ```
 
-当前实现覆盖七步推理、数据契约与前置适配。前端核验工作台已形成[设计规格](docs/frontend-spec.md)，尚未实现。[三方评审](docs/evaluation-spec.md)规划在独立离线模块，只按异常场景对齐 E、G 与 GT，计算场景漏报率和生成有效率。生成阶段不接触 E / GT 评测数据，不进行联合交易推理或在线模型调用。
+生成阶段不接触 E / GT 评测数据，不进行联合交易推理或在线模型调用。

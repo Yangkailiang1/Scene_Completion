@@ -122,7 +122,9 @@ def capture(path, ref, inputs):
     manifest = get(m)
     validate("manifest", manifest)
     ensure(path.name == manifest["run_id"], "运行目录与清单不一致")
-    cp = get(safe(path, "checkpoint.json"))
+    checkpoint = safe(path, "checkpoint.json")
+    checkpoint_stamp = stamp(checkpoint)
+    cp = get(checkpoint)
     ensure(cp and cp["requested_until"] in range(1, 8), "检查点不可用", 409)
     stages = {}
     for rec in manifest["cases"]:
@@ -142,14 +144,21 @@ def capture(path, ref, inputs):
             )
             ensure(
                 all(
-                    row["case_id"] == cid and (i == 7 or row["run_id"] == manifest["run_id"])
+                    row["case_id"] == cid
+                    and (
+                        i == 7
+                        or all(
+                            row[k] == manifest[k]
+                            for k in ("project_id", "run_id", "input_revision", "template_revision")
+                        )
+                    )
                     for row in data
                 ),
                 "分片归属异常",
             )
             stages[cid][i] = data
     top = get(safe(path, FILES[7]))
-    ensure(before == stamp(m), "运行更新中", 409)
+    ensure(before == stamp(m) and checkpoint_stamp == stamp(checkpoint), "运行更新中", 409)
     result = Snapshot(path, ref, manifest, cp, inputs, stages, top)
     ensure(len(result.by_id) == len(result.scenarios), "场景 ID 重复")
     if top is not None:

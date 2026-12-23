@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "source_id",
+    "condition",
+    "expected",
+    "kind",
+    "refs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "test_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "step_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "condition": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "expected": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "object": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "operation": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "failure_subtype": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "unit_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "kind": {
+      "enum": [
+        "input_validation",
+        "independent",
+        "pending",
+        "excluded"
+      ]
+    },
+    "refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    }
+  }
+}
