@@ -1,4 +1,5 @@
--r requirements.txt
+-r requirements-workbench.txt
 pytest>=8
 PyYAML>=6
 ruff>=0.9
+httpx2==2.18.1

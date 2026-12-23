@@ -1,0 +1,169 @@
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from scene_completion.common.io import write
+
+from .diff import VERSION, content_digest
+from .storage import LOCK, ensure, get, now, safe
+from .trace import find
+
+
+class Entry(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    revision: int = Field(ge=0)
+    note: str = Field(default="", max_length=4000)
+    issue_category: (
+        Literal[
+            "mapping", "03_applicability", "04_template", "05_attach", "06_response", "spec_ambiguous"
+        ]
+        | None
+    ) = None
+
+
+class Review(Entry):
+    status: Literal["pending", "passed", "false_positive", "uncertain"]
+
+
+class Missing(Entry):
+    status: Literal["open", "withdrawn"] = "open"
+    case_id: str
+    step_id: str
+    decision_id: str | None = None
+    expected_group: str | None = None
+    expected_concern: str = Field(min_length=1, max_length=200)
+    expected_exception: str = Field(min_length=1, max_length=4000)
+
+
+class Book:
+    def __init__(self, db, s):
+        self.db, self.s = db, s
+        self.path = safe(db.root, "reviews", s.project, s.id)
+
+    def previous(self):
+        if self.s.locked:
+            return None
+        ids = self.db.ids(self.s.project)
+        for rid in ids[ids.index(self.s.id) + 1 :]:
+            old = self.db.snapshot(self.s.project, rid)
+            if old.scope == self.s.scope and old.output and not old.stale:
+                return old
+
+    def inherited(self, freeze=False):
+        if self.s.locked:
+            return {}
+        path = safe(self.path, "inheritance.json")
+        saved = get(path)
+        if saved is not None:
+            return saved["items"] if saved["digest_version"] == VERSION else {}
+        old = self.previous()
+        items = {}
+        if old:
+            # Never walk through an unreviewed intervening snapshot.
+            for sid, v in Book(self.db, old).all(preview=False).items():
+                if v["status"] != "pending":
+                    items[sid] = v | dict(
+                        origin="inherited",
+                        source_revision=v.get("source_revision", v["revision"]),
+                        revision=0,
+                    )
+        if freeze:
+            write(path, dict(digest_version=VERSION, created=now(), source=old and old.id, items=items))
+        return items
+
+    def all(self, preview=True):
+        prev = self.inherited() if preview or safe(self.path, "inheritance.json").exists() else {}
+        result = {}
+        for sid, r in self.s.by_id.items():
+            item = get(safe(self.path, sid + ".json")) if not self.s.locked else None
+            row = item or prev.get(sid)
+            if (
+                row
+                and row.get("digest_version") == VERSION
+                and row.get("content_digest") == content_digest(r)
+            ):
+                result[sid] = row
+            else:
+                result[sid] = dict(
+                    status="pending",
+                    revision=item["revision"] if item else 0,
+                    origin="default",
+                    note="",
+                    issue_category=None,
+                )
+        return result
+
+    def missing(self):
+        if self.s.locked:
+            return []
+        folder = safe(self.path, "missing")
+        return [get(safe(folder, p.name)) for p in sorted(folder.glob("*.json"))]
+
+    def issues(self):
+        return [
+            v
+            | dict(
+                type=v["status"],
+                step_id=self.s.by_id[sid]["step_id"],
+                concern=self.s.by_id[sid]["concern"],
+            )
+            for sid, v in self.all().items()
+            if v["status"] in ("uncertain", "false_positive")
+        ] + [
+            v | dict(type="missing", concern=v["expected_concern"])
+            for v in self.missing()
+            if v["status"] == "open"
+        ]
+
+    def save(self, key, form):
+        s = self.s
+        ensure(not s.locked, "基线只读", 403)
+        ensure(not s.stale, "运行更新中", 409)
+        data = form.model_dump()
+        if isinstance(form, Review):
+            row = find(s, key)
+            path = safe(self.path, key + ".json")
+            data.update(
+                case_id=row["case_id"],
+                scenario_id=key,
+                content_digest=content_digest(row),
+                digest_version=VERSION,
+                origin="current",
+            )
+            if form.status in ("passed", "pending"):
+                data["issue_category"] = None
+        else:
+            key = str(UUID(str(key)))
+            path = safe(self.path, "missing", key + ".json")
+            data.update(id=key)
+            ensure(any(x["step_id"] == form.step_id for x in s.rows(form.case_id, 1)), "交互不存在")
+            if form.decision_id is not None:
+                ensure(
+                    any(
+                        x["step_id"] == form.step_id
+                        and x["decision_id"] == form.decision_id
+                        and x["status"] == "skipped"
+                        for x in s.rows(form.case_id, 3)
+                    ),
+                    "需要相同步骤的 skipped 记录",
+                )
+        with LOCK:
+            old = get(path, {})
+            if (
+                old
+                and all(old.get(k) == v for k, v in data.items() if k != "revision")
+                and old["revision"] == form.revision + 1
+            ):
+                return old
+            ensure(old.get("revision", 0) == form.revision, "已在其他位置更新，请重新核对", 409)
+            self.inherited(True)
+            data.update(
+                version="1.0",
+                project_id=s.project,
+                run_id=s.id,
+                updated_at=now(),
+                revision=form.revision + 1,
+            )
+            write(path, data)
+            return data
