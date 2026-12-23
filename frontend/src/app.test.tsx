@@ -1,0 +1,117 @@
+import { afterEach, it, expect, vi } from "vitest";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { SSD, Scenarios } from "./Scenarios";
+import { Review } from "./Issues";
+import { Evaluation } from "./Evaluation";
+const ctx = {
+  root: "/projects/p/runs/a",
+  progress: { cases: [] },
+  pin: vi.fn(),
+  open: vi.fn(),
+  refresh: vi.fn(),
+  version: 0,
+};
+const interactions = [
+  {
+    sender: "商家",
+    receiver: "商城",
+    step_id: "R",
+    operations: [{ operation: "U", target: "商品" }],
+  },
+  {
+    sender: "商城",
+    receiver: "商家",
+    step_id: "S",
+    operations: [],
+    kind: "response",
+  },
+];
+const row = {
+  reason: "退出",
+  response: "确认离开",
+  branch: { position: "before", after_step_id: null },
+  mount_step_id: "S",
+  scenario_id: "g",
+  step_id: "R",
+  prefix: [],
+  review: { status: "pending", revision: 0, note: "" },
+};
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+it("未提交时只展示异常分支，正常步骤仅作对照", () => {
+  const v = render(<SSD row={row} interactions={interactions} />);
+  expect(v.container.querySelectorAll(".msg")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(v.container.querySelectorAll(".dim")).toHaveLength(2);
+});
+it("替换原返回且保留已执行请求", () => {
+  const v = render(
+    <SSD
+      row={{
+        ...row,
+        prefix: ["R"],
+        branch: { position: "after", after_step_id: "R", replaces: "S" },
+      }}
+      interactions={interactions}
+    />,
+  );
+  expect(v.container.querySelectorAll(".msg")).toHaveLength(1);
+  expect(v.container.textContent).toContain("替代 S");
+});
+it("冲突后保留草稿", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message: "版本冲突" }, { status: 409 })),
+  );
+  render(<Review row={row} ctx={ctx} />);
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "保留此备注" },
+  });
+  fireEvent.click(screen.getByText("存疑"));
+  await screen.findByText("版本冲突");
+  expect(screen.getByDisplayValue("保留此备注")).toBeTruthy();
+});
+it("对比先返回，列表延迟加载也不使用无核验信息的旧行", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (p: string) =>
+      p.includes("/diff")
+        ? Response.json({
+            items: [{ kind: "added", scenario_id: "g", before: null }],
+            summary: { added: 1 },
+          })
+        : new Promise(() => {}),
+    ),
+  );
+  render(
+    <Scenarios ctx={ctx} bases={[{ ref: "baseline" }]} diff initial={{}} />,
+  );
+  await screen.findByText("新增 1");
+  expect(screen.getByText("当前范围没有场景")).toBeTruthy();
+});
+it("三方展示只含两项场景指标", async () => {
+  const m = { numerator: 1, denominator: 2, value: 50 };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (p: string) =>
+      Response.json(
+        p.endsWith("evaluations")
+          ? [{ eval_id: "trial" }]
+          : {
+              metrics: {
+                generation_validity: m,
+                missing_exception_miss_rate: m,
+              },
+              items: [],
+              pending: [],
+            },
+      ),
+    ),
+  );
+  render(<Evaluation ctx={ctx} />);
+  await screen.findByText(/漏报率/);
+  expect(screen.getAllByText("50.00%")).toHaveLength(2);
+  expect(screen.queryByText("关注点层")).toBeNull();
+});
