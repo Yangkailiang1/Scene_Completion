@@ -2,7 +2,7 @@
 
 从前置模型映射出一份项目共享表和按用例拆分的 RR/SR 输入，再用七个本地步骤补全 RR 异常。生成阶段只读取标准输入，无需大模型、网络服务或旧项目代码。
 
-[本次验收](docs/acceptance.md) · [33 条输出](runs/20261223T075949-b1b6cc33/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
+[本次验收](docs/acceptance.md) · [33 条输出](runs/20261223T075949-b1b6cc33/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
 
 ## 首次运行
 
@@ -49,4 +49,4 @@ python -m pytest -q
 ruff check scene_completion tests skills datasets/mini-mall/tools
 ```
 
-仅维护七步推理、数据契约与前置适配规范。首版不提供前端、原文异常匹配、GT 评估、联合交易推理或 LLM 在线调用。
+当前实现覆盖七步推理、数据契约与前置适配。前端核验工作台已形成[设计规格](docs/frontend-spec.md)，尚未实现。首版不提供原文异常匹配、GT 评估、联合交易推理或 LLM 在线调用。
