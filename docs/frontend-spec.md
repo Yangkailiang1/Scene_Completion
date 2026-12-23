@@ -18,7 +18,7 @@
 |---|---|
 | [应用外壳](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/app/App.tsx)左侧是可收起的深色项目栏，顶部有工作区、最终结果、待确认等页签 | 保留项目和版本切换，主导航收敛为「运行进度」「场景核验」。待核验、存疑用预设筛选进入 |
 | [执行导航](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/execution/ExecutionNavigator.tsx)按状态筛任务，详情与任务联动 | 固定 7 步用矩阵对齐用例。每个单元格能打开该步记录及来源，省去通用任务依赖图 |
-| [交互结果](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/results/ssd/SsdResultsView.tsx)左列选交互，右侧按关注点、场景核对 E / G / GT | 保留交互定位。首屏展示本方法生成的场景、异常路径和系统返回。无评测产物时只看 G，已发布评测时按 G 粒度展示 E 与 RR 系统测试 GT |
+| [交互结果](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/results/ssd/SsdResultsView.tsx)左列选交互，右侧按关注点、场景核对 E / G / GT | 保留交互定位。首屏展示本方法生成的场景、异常路径和系统返回。无评测产物时只看 G，已发布评测时按 G 场景展示 E 与 RR 系统测试 GT |
 | [来源弹窗](https://github.com/Yangkailiang1/Scene_Completion/blob/eb9b42c/frontend/src/features/results/ssd/SsdSourceDialog.tsx)支持查阅依据 | 右侧就地展开证据，支持按 ID 回看 01–06。切换证据时保留当前行和滚动位置 |
 
 首版面向内网单人核验。服务与 Agent 共享同一项目目录，浏览器通过本地页面查看。沿用浅色内容区、蓝色选中态和紧凑表格。排除客户前置抽取、在线模型、提示词和费用监控、规则编辑、多人审批。语义抽取与对齐交给内网 Agent，正式指标交给独立离线脚本。
@@ -244,23 +244,25 @@ response_source source_id response prefix
 
 `review_digest` 每次生成一份结构化 JSON，包含元数据、有效误报、存疑、open 漏报、来源修订和按 ID 去重的记录、证据字典。普通问题串联 07→04/05/06→03→02→01，展开所有 decision_ids。误跳过以 03→02→01 为起点，无判定的漏报列出同交互可用的 01–03 记录。未生成的下游标明 absent，不拼造场景。证据包含相对文件、JSON Pointer、对应版本和原值。证据不足记录具体原因。只读核验所需路径，默认不含整份客户文件或评测集。
 
-### 4.5 按 G 粒度查看三方评审
+### 4.5 按异常场景查看三方评审
 
-核验页增设「生成结果」「跨轮对比」「三方评审」视图。进度栏在 G 发布后可继续展示内网 Agent 的 E 抽取、GT 抽取、对齐及计分状态。没有评测产物时显示「未评估」，不阻塞 G 查看。自动选择与本轮 G 版本一致的最新已发布评审。历史评测可固定版本查阅。
+核验页增设「生成结果」「跨轮对比」「三方评审」视图。进度栏在 G 发布后可继续展示内网 Agent 的 E 抽取、GT 抽取、对齐及计分状态。没有评测产物时显示「未评估」，不阻塞 G 查看。自动选择与本轮 G 版本一致的最新已发布评审。历史评测可固定版本查阅，仅展示场景结果和相应策略版本。
 
 ```text
-三方评审    关注点层  [场景层]    用例交互 ▾     仅看未对应 □
+三方评审    用例交互 ▾     仅看未对应 □
 漏报率   分子 / 分母             生成有效率   分子 / 分母
 原文已有 E         方法生成 G（主行）    RR 系统测试 GT      对应依据
-名称必填           输入校验失败          名称为空             原文已有
+名称为空拒绝提交   输入校验失败          名称为空             原文已有
                                         价格超过上限         同一请求，原文已有
 商品不存在         未生成                商品不存在           仅 GT，原文已有
 无                 未生成                无权限               仅 GT，原文缺失
 ```
 
-同一 RR 请求的 data / input 在两层均聚合计一次。即使 G 为 generic、E 与 GT 涉及不同字段，也按请求匹配，参数明细仅供查看。不同请求及外部 LLM 返回分开。
+三方表只匹配异常场景，不提供层级切换。关注点用于生成结果筛选、数量统计与问题排查。三方表不依赖关注点标签，也不按关注点打分。
 
-一条 G 在该层只占一行，单元格支持多份证据展开和回查真实失败位置。无 G 也保留 GT、独立 E 和待定位条目。分层展示漏报率、生成有效率与未评估数量，点分子分母进入对应明细。可切换「有 G 且有 GT」「仅 G」「仅 GT」，另有 E 独立项和待确认区。详细的 Agent 交付、归组规则、指标分母与手算验收见[三方评审规格](evaluation-spec.md)。人工核验反馈独立保存，由内网 Agent 复核后另发评审版本。
+同一用例同一 RR 人类请求的输入校验失败聚合成一个场景。即使 G 为 generic、E 与 GT 涉及不同字段，也按请求匹配，参数明细仅供查看。不同请求及外部 LLM 返回分开。
+
+一条 G 场景只占一行，单元格支持多份证据展开和回查真实失败位置。无 G 也保留 GT、独立 E 和待定位条目。展示场景漏报率、生成有效率与未评估数量，点分子分母进入对应明细。可切换「有 G 且有 GT」「仅 G」「仅 GT」，另有 E 独立项和待确认区。详细的 Agent 交付、归组规则、指标分母与手算验收见[三方评审规格](evaluation-spec.md)。人工核验反馈独立保存，由内网 Agent 复核后另发评审版本。
 
 ## 5. 项目结构与技术边界
 
@@ -287,7 +289,7 @@ Scene_completion_v2/
 ├── exports/                           可选本地问题摘要
 ├── evaluation/                        离线评审，禁止生成模块反向依赖
 │   ├── schemas/、alignment/            评测契约、Agent 结果校验与归组
-│   ├── metrics/、reports/              两层计分、三类清单
+│   ├── metrics/、reports/              场景计分、三类清单
 │   └── data/、results/                 内网本地数据，默认忽略
 ├── frontend/
 │   ├── package.json、package-lock.json、vite.config.ts
@@ -319,7 +321,7 @@ Scene_completion_v2/
 │   ├── cli.py                          独立分析入口，与 API 共用服务
 │   └── schemas/                        接口、核验记录及 Agent 状态契约
 ├── tests/workbench/                    API 与文件一致性测试
-├── tests/evaluation/                   分层计分、证据隔离与审核样例
+├── tests/evaluation/                   场景计分、证据隔离与审核样例
 └── docs/                              frontend-spec.md、evaluation-spec.md
 ```
 
@@ -357,8 +359,8 @@ Scene_completion_v2/
 | GET R/diff?base=baseline | R 为当前，base 为基准。可按四类变更、用例和关注点查询。removed 提供基准详情和本轮排查线索 |
 | GET R/review_digest | 返回同一修订时点的整份问题摘要，含证据字典和未解析原因，默认不分页 |
 | GET R/evaluations | 属于该 G 的离线评审版本、来源版本、阶段进度、可用性 |
-| GET R/evaluations/{eval_id}/rows | 按层级、用例、关注点、三类清单、未决状态和计分集合查询三方表及原始引用 |
-| GET R/evaluations/{eval_id}/metrics | 分层和项目指标、分子分母、未评估原因及下钻键。未发布时只显示进度 |
+| GET R/evaluations/{eval_id}/rows | 按用例、RR 交互、三类清单、未决状态和计分集合查询场景行及原始引用 |
+| GET R/evaluations/{eval_id}/metrics | 直接返回 missing_exception_miss_rate 和 generation_validity 两个场景指标对象，含分子分母、未评估原因及下钻键。未发布时只显示进度 |
 
 内网 Agent 通过独立入口读取与页面同一组结果。下列为拟实现命令契约，当前不可执行。常规分析由 Agent 自动调用，页面无启动按钮。
 
@@ -397,6 +399,8 @@ python -m workbench.cli review_digest --project mini-mall --run RUN_ID --out exp
 | 在 UC-003 垂直越权 skipped 行登记漏报 | 记录定位到 03→02→01，可撤销，问题数增减，场景总数保持 33。跨用例 decision_id 被拒绝 |
 | 用商城基线校对 stats | 七步依次为 10、45、90、33、33、33、33。输入来源 interface 为 5/5。无人工标记时人工比率不适用 |
 | 页面和 CLI 读取同一修订 | stats、diff、review_digest 内容一致。核验包无伪造分支，输入变动后无错版证据 |
-| 按[三方计分样例](evaluation-spec.md)复算 | 两层漏报率均为 1/2，两层生成有效率均为 2/3。无 GT 显示未评估 |
+| 按[三方计分样例](evaluation-spec.md)复算 | 场景漏报率为 1/2，生成有效率为 2/3。无 GT 显示未评估 |
+| 同一修改交互生成未修改提交和未保存退出，测试仅验证退出 | 两条场景分行，仅退出命中。E 和 GT 无关注点标签也可匹配 |
+| 同一请求有多条字段测试，G 只有通用输入校验失败 | 显示一行并展开全部证据。计分一次，页面无关注点匹配入口 |
 
-本轮交付限于规格、基线和回归保护。确认后再开发 workbench、frontend 与 evaluation。每一步确保算法 CLI 和原有 38 项回归测试继续通过。
+开发顺序为 workbench、frontend、evaluation。每一步确保算法 CLI、原有回归测试和基线校验继续通过。

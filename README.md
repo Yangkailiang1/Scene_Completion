@@ -53,4 +53,4 @@ python -m pytest -q
 ruff check scene_completion tests skills datasets/mini-mall/tools
 ```
 
-当前实现覆盖七步推理、数据契约与前置适配。前端核验工作台已形成[设计规格](docs/frontend-spec.md)，尚未实现。[三方评审和指标](docs/evaluation-spec.md)规划在独立离线模块。生成阶段不接触 E / GT 评测数据，不进行联合交易推理或在线模型调用。
+当前实现覆盖七步推理、数据契约与前置适配。前端核验工作台已形成[设计规格](docs/frontend-spec.md)，尚未实现。[三方评审](docs/evaluation-spec.md)规划在独立离线模块，只按异常场景对齐 E、G 与 GT，计算场景漏报率和生成有效率。生成阶段不接触 E / GT 评测数据，不进行联合交易推理或在线模型调用。
