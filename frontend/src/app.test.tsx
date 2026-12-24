@@ -116,3 +116,45 @@ it("三方展示只含两项场景指标", async () => {
   expect(screen.getAllByText("50.00%")).toHaveLength(2);
   expect(screen.queryByText("关注点层")).toBeNull();
 });
+
+it.each([
+  ["confirm_action", "二次确认"],
+  ["return_empty", "返回空列表"],
+])("SSD 显示动作 %s 的中文名称", (action, label) => {
+  const v = render(
+    <SSD row={{ ...row, action }} interactions={interactions} />,
+  );
+  expect(v.container.querySelector(".alt small")?.textContent).toBe(label);
+});
+it("外部服务不可用与指标未评估分别显示", async () => {
+  const { options } = await import("./common");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (p: string) =>
+      Response.json(
+        p.endsWith("evaluations")
+          ? [{ eval_id: "sample" }]
+          : {
+              metrics: {
+                generation_validity: {
+                  status: "unavailable",
+                  value: null,
+                  numerator: 0,
+                  denominator: 0,
+                },
+              },
+              items: [],
+              pending: [],
+            },
+      ),
+    ),
+  );
+  render(
+    <>
+      <select>{options(["unavailable"])}</select>
+      <Evaluation ctx={ctx} />
+    </>,
+  );
+  expect((await screen.findByText("未评估")).tagName).toBe("B");
+  expect(screen.getByRole("option", { name: "外部服务不可用" })).toBeTruthy();
+});

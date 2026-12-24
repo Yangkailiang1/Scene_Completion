@@ -173,3 +173,63 @@ def test_joint_publication_and_reader(tmp_path):
         assert c.get(path + "/v1/rows?set=V").json()["matched"] == 1
         write(tmp_path / "evaluation" / "results" / p / f["run_id"] / "v1" / "metrics.json", {})
         assert c.get(path).json() == []
+
+
+def test_candidate_scope_is_wider_only_for_independent_failures():
+    from evaluation.alignment import candidates
+
+    f, e, t, _ = sample()
+    f["interactions"].append(dict(case_id="second", step_id="s1", request_id="s1"))
+    for kind in ("timeout", "auth_failed", "llm_data"):
+        f["scenarios"].append(dict(scenario_id=kind, case_id="uc", step_id="other", template_id=kind))
+    e.extend(
+        [
+            fact("e_local", "外调失败", step="other"),
+            fact("e_remote", "另一用例") | dict(case_id="second", step_id="s1"),
+            fact("e_auth", "认证") | dict(case_id="second", step_id="s1", failure_subtype="auth_failed"),
+        ]
+    )
+    t.extend(
+        [
+            fact("t_remote", "其他失败") | dict(case_id="second", step_id="s1"),
+            fact("t_service", "超时") | dict(case_id="second", step_id="s1", failure_subtype="timeout"),
+            fact("t_input", "参数错误", "input_validation", "other"),
+        ]
+    )
+    units, pending = prepare_units(f, e, t, done)
+    pairs = list(candidates(units))
+    keys = {(p["pair"], p["left_id"], p["right_id"]) for p in pairs}
+    assert len(keys) == len(pairs)
+    assert {
+        ("G_E", "llm_data", "e4"),
+        ("GT_G", "t3", "timeout"),
+        ("GT_E", "t3", "e_local"),
+        ("G_E", "auth_failed", "e_remote"),
+        ("GT_G", "t_remote", "timeout"),
+        ("GT_E", "t3", "e_auth"),
+        ("GT_E", "t_service", "e4"),
+        ("GT_G", "t_service", "G2"),
+        ("G_E", "G2", "e_auth"),
+    } <= keys
+    assert (
+        not {("GT_G", "t_remote", "llm_data"), ("GT_E", "t_remote", "e4"), ("G_E", "G2", "e_remote")}
+        & keys
+    )
+    for p in pairs:
+        a, b = p["pair"].split("_")
+        x, y = units[a][p["left_id"]], units[b][p["right_id"]]
+        assert x["kind"] == y["kind"]
+        assert p["automatic"] == (x["kind"] == "input_validation")
+        if p["automatic"]:
+            assert x["request_step_id"] == y["request_step_id"] == "req"
+            assert x["case_id"] == y["case_id"] == "uc"
+    assert len(align(units, [], pending)) == sum(p["automatic"] for p in pairs) == 3
+
+
+def test_service_group_minimum():
+    from evaluation.alignment import check
+
+    group = dict(identity="联运", reason="同一服务", members=["a"])
+    with pytest.raises(ValueError):
+        check("completion", done | dict(service_groups=[group]))
+    check("completion", done | dict(service_groups=[group | dict(members=["a", "b"])]))

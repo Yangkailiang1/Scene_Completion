@@ -1,5 +1,13 @@
 import { useState, useEffect } from "react";
-import { Row, Context, useRead, Empty, Warn, Json, name } from "./common";
+import {
+  Row,
+  Context,
+  useRead,
+  Empty,
+  Warn,
+  Json,
+  evaluationStatus,
+} from "./common";
 import { missing } from "./Issues";
 export function Evaluation({ ctx }: { ctx: Context }) {
   const root = ctx.root + "/evaluations";
@@ -69,8 +77,12 @@ export function Evaluation({ ctx }: { ctx: Context }) {
         {Object.entries<Row>(d?.metrics || {}).map(([k, v]) => (
           <div key={k} className="metric">
             {k === "generation_validity" ? "生成有效率" : "漏报率"}　
-            <b>{v.value == null ? name(v.status) : v.value.toFixed(2) + "%"}</b>
-            　{v.status === "partial" && "部分结果"}{" "}
+            <b>
+              {v.value == null
+                ? evaluationStatus(v.status)
+                : v.value.toFixed(2) + "%"}
+            </b>
+            　{v.status === "partial" && evaluationStatus(v.status)}{" "}
             <button
               onClick={() => select(k === "generation_validity" ? "V" : "M")}
             >

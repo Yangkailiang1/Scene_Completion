@@ -135,3 +135,67 @@ def test_conflict_and_links(data):
     (root / "reviews").symlink_to(inp, target_is_directory=True)
     with pytest.raises(Error):
         Book(db, db.snapshot(PROJECT, "baseline"))
+
+
+@pytest.mark.parametrize("middle", ["untouched", "changed", "missing", "revoked", "overridden"])
+def test_continuous_review_history(data, middle):
+    root, inp, first = data
+    db = Catalog(root)
+    initial = Book(db, db.snapshot(PROJECT, first.name))
+    sid = next(k for k, r in initial.s.by_id.items() if r["rule_id"] == "business.publish_status")
+    initial.save(sid, Review(status="passed", revision=0, note="第一轮"))
+
+    original = read(inp / "project.json")
+    model = read(inp / "project.json")
+    rule = next(r for r in model["constraints"] if r["id"] == "publish_status")
+    if middle == "changed":
+        rule["exception"] = "中间轮的状态约束已变化"
+    elif middle == "missing":
+        model["constraints"].remove(rule)
+    write(inp / "project.json", model)
+    second = run(inp, root / "runs")
+    midway = Book(db.refresh(), db.snapshot(PROJECT, second.name))
+    if middle == "missing":
+        assert sid not in midway.s.by_id
+    elif middle == "changed":
+        assert content_digest(midway.s.by_id[sid]) != content_digest(initial.s.by_id[sid])
+    elif middle in ("revoked", "overridden"):
+        midway.save(
+            sid,
+            Review(status="pending" if middle == "revoked" else "uncertain", revision=0, note="第二轮"),
+        )
+
+    write(inp / "project.json", original)
+    third = run(inp, root / "runs")
+    current = Book(db.refresh(), db.snapshot(PROJECT, third.name))
+    assert content_digest(current.s.by_id[sid]) == content_digest(initial.s.by_id[sid])
+    item = current.all()[sid]
+    if middle in ("untouched", "overridden"):
+        source = first if middle == "untouched" else second
+        assert item["status"] == ("passed" if middle == "untouched" else "uncertain")
+        assert item["origin"] == "inherited" and item["run_id"] == source.name
+        assert item["revision"] == 0 and item["source_revision"] == 1
+        # Saving a different item freezes the effective opinion without writing to skipped runs.
+        other = next(k for k in current.s.by_id if k != sid)
+        current.save(other, Review(status="passed", revision=0))
+        initial.save(sid, Review(status="false_positive", revision=1))
+        assert current.all()[sid] == item
+    else:
+        assert item["status"] == "pending"
+    if middle not in ("revoked", "overridden"):
+        assert not (midway.path / "inheritance.json").exists()
+
+
+def test_workbench_cli_root(data, monkeypatch):
+    from workbench.__main__ import main
+
+    root, _, dest = data
+    called = {}
+
+    def serve(app, host, port):
+        with TestClient(app) as client:
+            called.update(host=host, port=port, latest=client.get(URL + "/live").json()["latest"])
+
+    monkeypatch.setattr("uvicorn.run", serve)
+    main(["--root", str(root), "--port", "8877"])
+    assert called == dict(host="127.0.0.1", port=8877, latest=dest.name)

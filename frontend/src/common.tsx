@@ -59,7 +59,8 @@ export const labels: Record<string, string> = {
   "data.entity": "目标实体",
   stop: "结束",
   confirm_leave: "确认离开",
-  confirm: "二次确认",
+  confirm_action: "二次确认",
+  return_empty: "返回空列表",
   empty_list: "返回空列表",
   mapping: "前置映射",
   "03_applicability": "03 适用判定",
@@ -77,11 +78,15 @@ export const labels: Record<string, string> = {
   generic: "通用",
   active: "进行中",
   waiting: "等待中",
+  unavailable: "外部服务不可用",
+};
+const evaluationStatuses: Record<string, string> = {
   unavailable: "未评估",
   not_applicable: "不适用",
   partial: "部分结果",
   complete: "已评估",
 };
+export const evaluationStatus = (s: string) => evaluationStatuses[s] || s;
 export const name = (s: string) => labels[s] || s;
 export const url = encodeURIComponent;
 export function options(keys: string[]) {

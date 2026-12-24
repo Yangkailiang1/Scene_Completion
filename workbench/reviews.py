@@ -41,18 +41,23 @@ class Book:
         self.db, self.s = db, s
         self.path = safe(db.root, "reviews", s.project, s.id)
 
-    def previous(self):
-        if self.s.locked:
-            return None
+    def _history(self):
+        """Newest first, bounded by the oldest possible review source."""
         ids = self.db.ids(self.s.project)
-        for rid in ids[ids.index(self.s.id) + 1 :]:
+        older = ids[ids.index(self.s.id) + 1 :]
+        while older and not safe(self.path.parent, older[-1]).is_dir():
+            older.pop()
+        for rid in older:
             try:
                 old = self.db.snapshot(self.s.project, rid)
             except Error:
-                # A broken previous version must not hide the current run or revive older reviews.
-                return None
-            if old.scope == self.s.scope and old.output:
-                return None if old.stale else old
+                # Missing evidence cannot prove continuity.
+                return
+            if old.scope != self.s.scope or not old.output:
+                continue
+            if old.stale:
+                return
+            yield old
 
     def inherited(self, freeze=False):
         if self.s.locked:
@@ -61,23 +66,51 @@ class Book:
         saved = get(path)
         if saved is not None:
             return saved["items"] if saved["digest_version"] == VERSION else {}
-        old = self.previous()
+
         items = {}
-        if old:
-            # Never walk through an unreviewed intervening snapshot.
-            for sid, v in Book(self.db, old).all(preview=False).items():
-                if v["status"] != "pending":
+        source = None
+        # Keep only IDs whose content has stayed constant through every intervening run.
+        # An untouched run supplies evidence of continuity, never an implicit withdrawal.
+        for old in self._history():
+            if source is None:
+                source = old.id
+                # A missing report can freeze reviews before this run has finished 07.
+                # Preserve the prior pool then; all() still checks each arriving scenario.
+                start = old if freeze and not self.s.output else self.s
+                eligible = {sid: content_digest(r) for sid, r in start.by_id.items()}
+            prior = Book(self.db, old)
+            frozen = get(safe(prior.path, "inheritance.json"))
+            saved_items = frozen["items"] if frozen and frozen["digest_version"] == VERSION else {}
+            has_records = prior.path.is_dir()
+            for sid in list(eligible):
+                if sid not in old.by_id or content_digest(old.by_id[sid]) != eligible[sid]:
+                    del eligible[sid]
+                    continue
+                if not has_records:
+                    continue
+                v = get(safe(prior.path, sid + ".json"), saved_items.get(sid))
+                if v is None:
+                    continue
+                # A newer explicit withdrawal or invalid review blocks older opinions.
+                expected = eligible.pop(sid)
+                if (
+                    v["status"] != "pending"
+                    and v.get("digest_version") == VERSION
+                    and v.get("content_digest") == expected
+                ):
                     items[sid] = v | dict(
                         origin="inherited",
                         source_revision=v.get("source_revision", v["revision"]),
                         revision=0,
                     )
+            if not eligible or frozen is not None:
+                break
         if freeze:
-            write(path, dict(digest_version=VERSION, created=now(), source=old and old.id, items=items))
+            write(path, dict(digest_version=VERSION, created=now(), source=source, items=items))
         return items
 
-    def all(self, preview=True):
-        prev = self.inherited() if preview or safe(self.path, "inheritance.json").exists() else {}
+    def all(self):
+        prev = self.inherited()
         result = {}
         for sid, r in self.s.by_id.items():
             item = get(safe(self.path, sid + ".json")) if not self.s.locked else None

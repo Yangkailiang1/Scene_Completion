@@ -39,12 +39,12 @@ python -m evaluation.cli validate --project "$PROJECT" --batch "$BATCH"
 python -m evaluation.cli score --project "$PROJECT" --batch "$BATCH" --eval-id "$REV"
 ```
 
-- candidates 列出归并后的单位和同一请求下的候选。G 端用 scenario_id，E、GT 端用归并后的 id。关注点不参与匹配。输入失败的 automatic 对应由脚本独立建立，即使 G 是 generic、字段完全不同或不存在 G 也不要手写或否决输入边。
+- candidates 对输入校验仅列出同一用例同一请求的自动对应。独立场景会列出同一用例内所有候选，检查用户可见的失败是否来自另一交互中的外部调用。跨用例的全局认证或共用服务超时，在 E、GT 原始证据的 failure_subtype 分别标 auth_failed 或 timeout。任一端有相应标记即可列入跨用例候选，仍需确认语义与服务身份。G 端用 scenario_id，E、GT 端用归并后的 id。关注点不参与匹配。输入失败的 automatic 对应由脚本独立建立，即使 G 是 generic、字段完全不同或不存在 G 也不要手写或否决输入边。
 - 对其他场景核对失败对象、条件、方向和处理，分别确认 G_E、GT_G、GT_E。不能凭同一 G 断定原文已覆盖测试。补查跨步骤和共享服务、全局认证，保留仅 E、仅 GT 的场景。把确认对应的 full、明确不同的 none 和待核对的 pending 写入 matches.jsonl。evidence_refs 使用来源成员 refs 中的原值。例子如下。
 
 ```json
 {"pair":"GT_G","left_id":"t-2","right_id":"s-替换为实际场景ID","status":"full","reason":"同一商家修改商品名称时与已有商品重名","evidence_refs":["tests-v3.xlsx#更新!B27:F27"],"revision":1}
 ```
 
-- completion.json 的 e_complete、gt_complete、alignment_complete 分别确认两份来源已穷尽和剩余配对已检查。只有完成核查才设为 true。无资料保留 false，不能以空文件假装原文无异常。共用服务去重仅在确认相同服务和故障时提供 service_groups，每组写 identity、reason、members（首个 G 为计分代表）。修订时可填 parent_eval_id。
+- completion.json 的 e_complete、gt_complete、alignment_complete 分别确认两份来源已穷尽和剩余配对已检查。只有完成核查才设为 true。无资料保留 false，不能以空文件假装原文无异常。共用服务去重仅在确认相同服务和故障时提供 service_groups，每组写 identity、reason、members（至少两个不同 G，首个 G 为计分代表）。修订时可填 parent_eval_id。
 - 先 validate 核查待定位、分母、排除项和两项指标。按需再次核对证据后 score 发布新版本，禁止覆盖旧版本。输出只放 evaluation/results，工作台自动发现。汇报项目、运行、批次、版本、两项分数及分子分母、待确认项、证据缺口和对应路径。

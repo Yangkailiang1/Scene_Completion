@@ -108,22 +108,42 @@ def location(r):
     return (r["case_id"], r["request_step_id"])
 
 
-def compatible(a, b):
-    return a["kind"] == b["kind"] and (a["kind"] != "input_validation" or location(a) == location(b))
+def cross_case(unit):
+    shared = ("auth_failed", "timeout")
+    return (
+        unit.get("template_id") in shared
+        or unit.get("failure_subtype") in shared
+        or any(member.get("failure_subtype") in shared for member in unit.get("members", []))
+    )
 
 
-def candidates(units):
+def candidates(units, *, automatic_only=False):
+    """Offer independent pairs for Agent review. Only input failures auto-match."""
     for pair in ("G_E", "GT_G", "GT_E"):
         left, right = pair.split("_")
         by_request = defaultdict(list)
-        for k, y in units[right].items():
-            by_request[location(y)].append((k, y))
+        by_case = defaultdict(list)
+        shared = []
+        independent = []
+        for j, y in units[right].items():
+            if y["kind"] == "input_validation":
+                by_request[location(y)].append(j)
+            elif not automatic_only and y["kind"] == "independent":
+                by_case[y["case_id"]].append(j)
+                independent.append(j)
+                if cross_case(y):
+                    shared.append(j)
         for i, x in units[left].items():
-            for j, y in by_request[location(x)]:
-                if compatible(x, y):
-                    yield dict(
-                        pair=pair, left_id=i, right_id=j, automatic=x["kind"] == "input_validation"
-                    )
+            if x["kind"] == "input_validation":
+                for j in by_request[location(x)]:
+                    yield dict(pair=pair, left_id=i, right_id=j, automatic=True)
+            elif not automatic_only and x["kind"] == "independent":
+                for j in by_case[x["case_id"]]:
+                    yield dict(pair=pair, left_id=i, right_id=j, automatic=False)
+                # Either endpoint can carry the global authentication or service evidence.
+                for j in independent if cross_case(x) else shared:
+                    if units[right][j]["case_id"] != x["case_id"]:
+                        yield dict(pair=pair, left_id=i, right_id=j, automatic=False)
 
 
 def align(units, edges, pending):
@@ -137,20 +157,20 @@ def align(units, edges, pending):
         if r["status"] == "pending":
             pending.append(edge)
 
-    for x in candidates(units):
-        if x.pop("automatic"):
-            left, right = x["pair"].split("_")
-            a, b = units[left][x["left_id"]], units[right][x["right_id"]]
-            refs = [ref for row in (a, b) for m in row.get("members", []) for ref in m["refs"]]
-            add(
-                x
-                | dict(
-                    origin="rr-request-v1",
-                    status="full",
-                    reason="同一用例同一 RR 请求的输入校验失败",
-                    evidence_refs=sorted(set(refs)),
-                )
+    for x in candidates(units, automatic_only=True):
+        del x["automatic"]
+        left, right = x["pair"].split("_")
+        a, b = units[left][x["left_id"]], units[right][x["right_id"]]
+        refs = [ref for row in (a, b) for m in row.get("members", []) for ref in m["refs"]]
+        add(
+            x
+            | dict(
+                origin="rr-request-v1",
+                status="full",
+                reason="同一用例同一 RR 请求的输入校验失败",
+                evidence_refs=sorted(set(refs)),
             )
+        )
     for x in edges:
         check("edge", x)
         lhs, rhs = x["pair"].split("_")
@@ -162,14 +182,7 @@ def align(units, edges, pending):
         )
         if a["case_id"] != b["case_id"] and x["status"] == "full":
             require(
-                any(
-                    v.get("template_id") in ("timeout", "auth_failed")
-                    or any(
-                        m.get("failure_subtype") in ("timeout", "auth_failed")
-                        for m in v.get("members", [])
-                    )
-                    for v in (a, b)
-                ),
+                cross_case(a) or cross_case(b),
                 "跨用例对应仅限全局认证或共用服务",
             )
         refs = {ref for row in (a, b) for m in row.get("members", []) for ref in m["refs"]}

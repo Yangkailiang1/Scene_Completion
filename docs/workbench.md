@@ -9,7 +9,7 @@ python -m pip install -r requirements-workbench.txt
 python -m workbench
 ```
 
-打开 [本地工作台](http://127.0.0.1:8765)。可用 --port 指定其他端口。服务仅监听本机，使用一个进程。内网 Agent 和工作台需要共享同一份项目目录。浏览器不执行算法。
+打开 [本地工作台](http://127.0.0.1:8765)。可用 `--port` 指定其他端口。默认以代码所在项目为根目录，传 `python -m workbench --root .` 则从当前目录读取数据、前端构建和核验记录。服务仅监听本机，使用一个进程。内网 Agent 和工作台需要共享同一份项目目录。浏览器不执行算法。
 
 ZIP 带有 frontend/dist。Git 检出后首次启动前需要先构建静态资源。
 
