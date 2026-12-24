@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Layers,
+  FilePenLine,
   Activity,
   FileSearch,
   MessageSquareWarning,
@@ -27,6 +28,7 @@ import {
 import { Progress, Metrics } from "./Progress";
 import { Scenarios } from "./Scenarios";
 import { Issues } from "./Issues";
+import { Revisions } from "./Revisions";
 import { Evaluation } from "./Evaluation";
 import "./style.css";
 function useLive(path: string) {
@@ -101,6 +103,7 @@ function Desk({
   );
   const ctx: Context = {
     progress: p || {},
+    revise: (r: Row) => go(4, { cid: r.case_id, sid: r.scenario_id }),
     root,
     version,
     refresh: () => bump((n) => n + 1),
@@ -144,9 +147,13 @@ function Desk({
             <Activity />
             运行进度
           </button>
-          <button aria-pressed={!!view} onClick={() => go(1)}>
+          <button aria-pressed={view > 0 && view < 4} onClick={() => go(1)}>
             <FileSearch />
             场景核验
+          </button>
+          <button aria-pressed={view === 4} onClick={() => go(4)}>
+            <FilePenLine />
+            原文修订
           </button>
           <div className="grow" />
           <Box size={17} />
@@ -163,7 +170,7 @@ function Desk({
       </header>
       <main>
         <div className="line headline">
-          <h1>{view ? "场景核验" : "运行进度"}</h1>
+          <h1>{view === 4 ? "原文修订" : view ? "场景核验" : "运行进度"}</h1>
           <div className="row">
             {p && (
               <>
@@ -284,6 +291,8 @@ function Desk({
           <div key={root}>
             {!view ? (
               <Progress ctx={ctx} live={live} jump={jump} review={review} />
+            ) : view === 4 ? (
+              <Revisions ctx={ctx} initial={initial} />
             ) : (
               <>
                 <div className="tabs row">

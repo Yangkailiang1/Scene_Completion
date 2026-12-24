@@ -176,6 +176,11 @@ function Detail({
         {trace.error && <Warn text={trace.error} />}
         {t && <SSD row={r} interactions={t.interactions} />}
         <Json title="完整场景" data={r} />
+        {!removed && ctx.revise && !ctx.progress.baseline && (
+          <button className="link" onClick={() => ctx.revise?.(r)}>
+            在原文修订中查看
+          </button>
+        )}
       </div>
       <div className="panel proof">
         {removed || ctx.progress.baseline ? (

@@ -17,6 +17,8 @@ python -m workbench
 
 三方评审先生成 G，再按[评测 Skill](skills/scene-evaluation/SKILL.md)独立抽取原文 E 和 RR 系统测试 GT。离线脚本只匹配异常场景，计算[场景漏报率及生成有效率](docs/evaluation-spec.md)。没有测试证据时显示未评估。
 
+生成默认使用 `python -m observability.run run`。运行进度矩阵展示每步耗时，可展开比较历史运行。原文修订先按[内网 Agent 指引](skills/scene-evaluation/references/rr-revision.md)复用 E 和 G_E，支持无 GT。业务人员在原文旁修改、接受或拒绝建议，工作台保留原件并输出 Markdown 副本。详见[计时和原文修订规格](docs/timing-rr-revision-spec.md)。
+
 ## 首次运行
 
 在项目根目录执行，使用 Python 3.12 或更高版本。当前工作区已创建 .venv，其他机器重新创建环境。内网安装可将 pip 参数改为 `--no-index --find-links <对应平台的离线包目录>`。
@@ -27,7 +29,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python datasets/mini-mall/tools/map_input.py
 python -m scene_completion.cli validate
-python -m scene_completion.cli run
+python -m observability.run run
 python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261223T075949-b1b6cc33/input --snapshot datasets/mini-mall/baseline/20261223T075949-b1b6cc33
 ```
 
@@ -43,7 +45,7 @@ python -m scene_completion.cli verify --input datasets/mini-mall/baseline/202612
 ```sh
 python skills/scene-input-mapping/scripts/inventory.py /path/to/customer/source
 python skills/scene-input-mapping/scripts/validate_input.py /path/to/customer/input
-python -m scene_completion.cli run --input /path/to/customer/input --runs runs/customer
+python -m observability.run run --input /path/to/customer/input --runs runs/customer
 ```
 
 商城专用工具支持 `--source`、`--out`、`--case UC-003` 或 `--part actors|interfaces|model|constraints|cases`。第一次单例映射会建立全部共享表并保留完整用例清单。已有用例转换失败时，旧文件改为 .invalid，避免陈旧结果参与生成。修复来源后重跑指定用例。共享输入发生实质变化后建议重跑全部映射。

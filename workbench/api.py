@@ -7,12 +7,14 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from observability.summary import timing
 from scene_completion.common.io import ROOT, digest, encode
 
 from .diff import compare, metadata
 from .discovery import Catalog
 from .evaluation_reader import publications
 from .reviews import Book, Missing, Review
+from .revisions import register
 from .stats import review_digest, stats
 from .storage import Error, ensure, get, safe
 from .trace import find, trace
@@ -100,6 +102,10 @@ def create_app(root=ROOT):
     @app.get(PROJECT + "/baselines")
     def bases(pid: str, db=Depends(catalog)):
         return db.bases(pid)
+
+    @app.get(R + "/timing")
+    def times(b=Depends(current)):
+        return timing(b.db, b.s)
 
     @app.get(R + "/progress")
     def progress(b=Depends(current)):
@@ -205,6 +211,7 @@ def create_app(root=ROOT):
     def metrics(eid: str, b=Depends(current)):
         return publications(b.db, b.s, eid)["metrics"]
 
+    register(app, R, current)
     dist = root / "frontend/dist"
     if dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True))

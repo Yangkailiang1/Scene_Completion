@@ -754,3 +754,31 @@ pre {
   border-color: #7ca5fb;
   font-weight: 650;
 }
+
+.timings {
+  margin: 16px 0;
+  padding: 14px 20px;
+}
+.timings summary {
+  cursor: pointer;
+  color: #183450;
+  font-weight: 600;
+}
+.timings summary span {
+  font-size: 13px;
+  color: #486382;
+  font-weight: 400;
+}
+.matrix td button.cell {
+  flex-wrap: wrap;
+  height: auto;
+  width: 90px;
+  gap: 3px;
+}
+.matrix .cell small {
+  width: 100%;
+  font-weight: 400;
+  font-size: 11px;
+  color: inherit;
+  white-space: nowrap;
+}

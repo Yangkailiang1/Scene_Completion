@@ -25,7 +25,7 @@ cd ..
 
 ## 跟随与核验
 
-- Agent 按[映射说明](../skills/scene-input-mapping/SKILL.md)准备标准输入并执行七步命令。没有本地运行时可以查看默认黄金基线，基线只读。需要本地商城运行时由 Agent 执行 `python -m scene_completion.cli run`。
+- Agent 按[映射说明](../skills/scene-input-mapping/SKILL.md)准备标准输入并执行七步命令。没有本地运行时可以查看默认黄金基线，基线只读。需要本地商城运行时由 Agent 执行 `python -m observability.run run`。
 - 运行进度页自动跟随，选一个历史版本或进入核验页后固定当前轮。新版本到达时可切回最新进展。无心跳时页面只能确认文件进展。Agent 自报样例见[工作台规格](frontend-spec.md#31-自动跟随内网-agent)。
 - 点矩阵的 03 查看跳过与缺输入，点击 07 进入单条场景。按识别或挂载交互筛选。在核验栏标记通过、存疑、误报或撤销。首次保存时冻结沿用版本。冲突时保留草稿并核对最新记录。
 - 在 01、03 跳过项、指定交互或仅 GT 行记录漏报。问题抽屉支持修订、撤销和恢复。核验只写入 reviews，备份时保留此目录。跨轮比较用独立选择器，未完成用例不判为消失。
@@ -56,3 +56,14 @@ python -m frontend.smoke
 ```
 
 端到端测试需先构建前端。可设置 CHROMIUM 指向已有浏览器可执行文件。测试使用临时目录和独立证据，不改本地运行或正式评测。
+
+## 七步耗时
+默认使用 `python -m observability.run run`。支持原入口的全部命令、筛选项和退出码，独立运行脚本及旧快照无计时时标记未采集。启动前失败记录保存在 `telemetry/_attempts/`。本地运行在 `telemetry/<project>/<run>/` 保存计时。步骤 0 是用例缓存查找，步骤 1–7 是实际生成与校验，写文件等开销独立于步骤耗时。展开「执行耗时」可选历史运行，比较时请注意运行范围和复用比例。复用格点击查看原始耗时，后者不计入本轮。
+
+## 原文修订
+
+由 Agent 按[原文定位说明](../skills/scene-evaluation/references/rr-revision.md)准备建议集。进入「原文修订」，选择用例，在中栏查看新增位置，右栏微调文案后接受，或拒绝、恢复待定。可从场景详情直接定位。通过、存疑、误报依旧只影响算法核验。待核对项需补齐来源或澄清业务规则，不能强制接受。历史版本只读。
+
+点击「下载本版文档」获取带标记的审阅稿、仅含接受项的采纳稿和差异。决定在 `reviews/<project>/<run>/rr/`，对应版本的文档在 `exports/<project>/<run>/rr/<version>/releases/<release>/`。导出失败时保留决定，重试成功后再下载。备份应同时保留源文件、评审批次、运行、决定和交付目录。
+
+API 沿用运行前缀 `/api/v1/projects/{project}/runs/{run}`。GET /timing 提供本轮和各用例计时。GET /rr-revisions 返回版本列表与最新统计。以 /rr-revisions/{version} 为前缀，GET /cases/{case_id} 读取原文、证据和决定，PUT /suggestions/{id} 提交 status、revision、suggestion_digest 及可选 edited_text 和 note，冲突返回 409。GET /exports 获取当前发布清单，附加 release 和 file 查询参数下载指定文件。POST /exports 用于重试。接口只监听本机，不向公网暴露。

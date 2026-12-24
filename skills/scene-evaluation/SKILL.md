@@ -48,3 +48,7 @@ python -m evaluation.cli score --project "$PROJECT" --batch "$BATCH" --eval-id "
 
 - completion.json 的 e_complete、gt_complete、alignment_complete 分别确认两份来源已穷尽和剩余配对已检查。只有完成核查才设为 true。无资料保留 false，不能以空文件假装原文无异常。共用服务去重仅在确认相同服务和故障时提供 service_groups，每组写 identity、reason、members（至少两个不同 G，首个 G 为计分代表）。修订时可填 parent_eval_id。
 - 先 validate 核查待定位、分母、排除项和两项指标。按需再次核对证据后 score 发布新版本，禁止覆盖旧版本。输出只放 evaluation/results，工作台自动发现。汇报项目、运行、批次、版本、两项分数及分子分母、待确认项、证据缺口和对应路径。
+
+## RR 原文修订交付
+
+用户要求在原文里展示补充场景时，接着执行 [Markdown 修订交付](references/rr-revision.md)。只做 E 对齐时允许无 GT，必须实际检查完 G_E，禁止伪造 GT。制作审阅稿后由业务人员决定，Agent 不替人接受。原件、G 与原核验结论保持不变。

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Timing, TimeDetail, clock, duration } from "./Timing";
+import { useEffect, useState } from "react";
 import {
   Check,
   Search,
@@ -133,6 +134,21 @@ export function Progress({
   review: (cid: string) => void;
 }) {
   const p = ctx.progress;
+  const [tick, bump] = useState(0);
+  const times = useRead(ctx.root + "/timing", ctx.version + tick);
+  const totals = new Map<string, Row>(
+    times.value?.cases.map((r: Row) => [r.case_id, r]),
+  );
+  const active = times.value?.run?.state === "running";
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => bump((n) => n + 1), 1500);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  const timing = new Map<string, Row>(
+    times.value?.cells.map((r: Row) => [r.case_id + "/" + r.step_no, r]),
+  );
+
   const [q, search] = useState(""),
     [status, set] = useState("");
   const list: Row[] = p.cases.filter(
@@ -150,7 +166,12 @@ export function Progress({
   const open = (c: Row, i: number) =>
     ctx.open({
       title: c.case_id + " · " + steps[i - 1],
-      body: <Stage ctx={ctx} cid={c.case_id} i={i} jump={jump} />,
+      body: (
+        <>
+          <TimeDetail row={timing.get(c.case_id + "/" + i)} />
+          <Stage ctx={ctx} cid={c.case_id} i={i} jump={jump} />
+        </>
+      ),
     });
   const rv = p.reviews;
   return (
@@ -209,6 +230,8 @@ export function Progress({
           <progress max={100} value={percent(rv.reviewed, p.total)} />
         </article>
       </div>
+      {times.error && <Warn text={times.error} />}
+      <Timing ctx={ctx} data={times.value} runs={live.runs || []} />
       <div className="panel matrix">
         <div className="line head">
           <h2>
@@ -251,12 +274,19 @@ export function Progress({
                     <button className="bare" onClick={() => review(c.case_id)}>
                       <div>
                         {c.name}
-                        <small>{c.case_id}</small>
+                        <small>
+                          {c.case_id}
+                          {totals.get(c.case_id)?.executed_ns != null
+                            ? " · " +
+                              duration(totals.get(c.case_id)?.executed_ns)
+                            : ""}
+                        </small>
                       </div>
                       <ChevronRight size={15} />
                     </button>
                   </td>
                   {steps.map((t, i) => {
+                    const time = timing.get(c.case_id + "/" + (i + 1));
                     const a = c.stages[i],
                       failed = c.state === "failed" && i === c.stages.length;
                     return (
@@ -291,6 +321,7 @@ export function Progress({
                                 {a.count}
                               </>
                             )}
+                            <small>{a.reused ? "复用" : clock(time)}</small>
                           </button>
                         ) : failed ? (
                           <button
@@ -298,17 +329,29 @@ export function Progress({
                             onClick={() =>
                               ctx.open({
                                 title: "执行失败",
-                                body: <p>{c.error}</p>,
+                                body: (
+                                  <>
+                                    <TimeDetail row={time} />
+                                    <p>{c.error}</p>
+                                  </>
+                                ),
                               })
                             }
                           >
-                            失败
+                            失败 <small>{clock(time)}</small>
                           </button>
                         ) : (
                           <small>
                             {c.state === "excluded" || i >= p.requested_until
                               ? "—"
-                              : "等待"}
+                              : time &&
+                                  [
+                                    "running",
+                                    "interrupted",
+                                    "writing",
+                                  ].includes(time.state)
+                                ? clock(time)
+                                : "等待"}
                           </small>
                         )}
                       </td>

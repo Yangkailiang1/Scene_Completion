@@ -12,7 +12,7 @@ description: 将客户已有 RR/SR、SSD、接口表、实体及业务规则映�
 3. 在 `datasets/<项目>/tools/` 编写项目专用转换脚本。参考 [商城实例](references/mini-mall.md)。分离参与者、接口、实体、业务约束和逐用例转换。核实每次人类请求的 input_fields，只保留用户填写或选择的业务字段。接口表同步排除自动传输参数和认证头。语义判断形成有依据的显式映射，重复运行时复用这些规则。不得在核心七步里加入输入文件名判断、中文关键词猜测或客户专属分支。
 4. 输出 `input/project.json`，随后逐用例校验并原子提交 `input/cases/<id>.json`，不覆盖有效的其他用例。将来源、待处理清单、错误及决策保存在输入目录外的 mapping_report.json。共享表变更后重新校验全部已交付用例。
 5. 运行 `python skills/scene-input-mapping/scripts/validate_input.py datasets/<项目>/input`。退出码 1 时按文件和字段修复映射，2 表示仍有未交付用例，允许先跑已完成部分。若关键映射的证据冲突，报告具体缺口，不猜测。只为缺失或错误的用例重跑映射。
-6. 交付转换命令、输入目录、报告及通过校验的用例数。需要验证异常生成时再调用 `python -m scene_completion.cli run --input datasets/<项目>/input`，用 `verify --snapshot <运行目录>` 复核。保持算法契约独立于映射工具。
+6. 交付转换命令、输入目录、报告及通过校验的用例数。需要验证异常生成时再调用 `python -m observability.run run --input datasets/<项目>/input`，用 `verify --snapshot <运行目录>` 复核。保持算法契约独立于映射工具。
 
 ## 向工作台报告进度
 

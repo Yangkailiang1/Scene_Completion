@@ -1,0 +1,189 @@
+.rr-toolbar {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.rr-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #52647d;
+}
+.rr-accepted {
+  color: #08745b;
+}
+.rr-rejected {
+  color: #874051;
+}
+.rr-pending {
+  color: #175cd3;
+}
+.rr-blocked {
+  color: #914600;
+}
+.rr-files {
+  position: relative;
+  margin: 0;
+}
+.rr-files summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--blue);
+}
+.rr-files > div {
+  position: absolute;
+  right: 0;
+  z-index: 4;
+  min-width: 310px;
+  max-height: 48vh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 8px 28px #23304420;
+}
+.rr-files a {
+  display: block;
+  color: var(--blue);
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.rr-grid {
+  display: grid;
+  grid-template-columns: minmax(185px, 18%) minmax(380px, 1fr) minmax(
+      305px,
+      26%
+    );
+  gap: 15px;
+  align-items: start;
+}
+.rr-grid > .panel {
+  min-width: 0;
+  max-height: calc(100dvh - 320px);
+  min-height: 300px;
+  overflow: auto;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.rr-cases label {
+  display: block;
+  margin: 0 0 14px;
+}
+.rr-cases button {
+  text-align: left;
+  white-space: normal;
+  width: 100%;
+  display: block;
+  margin: 6px 0;
+  padding: 12px;
+}
+.rr-cases button small {
+  display: block;
+  margin: 3px 0 8px;
+}
+.rr-grid > .rr-paper {
+  padding: 0 20px 16px;
+}
+.rr-paper > .line {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.rr-paper h2 {
+  font-size: 20px;
+  margin: 20px 0;
+}
+.rr-paper h3 {
+  margin: 20px 0 8px;
+}
+.rr-prose {
+  line-height: 1.8;
+  padding-bottom: 30px;
+}
+.rr-prose ul,
+.rr-prose ol {
+  padding-left: 22px;
+}
+.rr-prose .rr-insert {
+  text-align: left;
+  display: block;
+  white-space: normal;
+  line-height: 1.8;
+  font-size: 14px;
+  width: 100%;
+  margin: 10px 0;
+  border: 1px solid transparent;
+  border-left: 3px solid currentColor;
+  background: #f1f6ff;
+  padding: 12px;
+  scroll-margin-top: 80px;
+}
+.rr-prose .rr-insert[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px currentColor;
+}
+.rr-insert small {
+  display: block;
+  color: inherit;
+  font-weight: 600;
+}
+.rr-insert ins {
+  text-underline-offset: 4px;
+}
+.rr-prose .rr-insert.rr-accepted {
+  background: #eaf9f3;
+  color: #086751;
+}
+.rr-prose .rr-insert.rr-rejected {
+  background: #f7f7f8;
+  color: #63575a;
+}
+.rr-prose .rr-insert.rr-blocked {
+  background: #fff7e9;
+  color: #97561a;
+}
+.rr-editor .rr-label,
+.rr-editor label {
+  font-weight: 600;
+}
+.rr-editor hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 18px 0;
+}
+.rr-editor textarea {
+  line-height: 1.7;
+}
+@media (max-width: 1000px) {
+  .rr-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .rr-grid > .rr-cases {
+    display: flex;
+    gap: 8px;
+    grid-column: 1/-1;
+    min-height: 0;
+    align-items: center;
+  }
+  .rr-cases > * {
+    min-width: 140px;
+  }
+}
+@media (max-width: 740px) {
+  .rr-grid {
+    display: block;
+  }
+  .rr-grid > .panel {
+    margin-bottom: 12px;
+    max-height: 65vh;
+  }
+  .rr-files > div {
+    right: auto;
+    left: 0;
+  }
+}

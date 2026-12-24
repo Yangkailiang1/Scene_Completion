@@ -9,6 +9,7 @@ export type Context = {
   open: (p: Panel | null) => void;
   pin: () => void;
   version: number;
+  revise?: (row: Row) => void;
 };
 export const api = "/api/v1/projects";
 export const steps = [
