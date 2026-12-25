@@ -4,7 +4,8 @@ from scene_completion.common.io import digest
 
 from .storage import ensure
 
-VERSION = "scenario-content-v1"
+LEGACY = "scenario-content-v1"
+VERSION = "scenario-content-v2"
 FIELDS = """case_id step_id group concern template_id rule_id operation targets related role reason validation_source checks event_id mount_step_id slot branch action response_source source_id response prefix""".split()
 
 
@@ -15,7 +16,29 @@ def content(r):
             v[k] = sorted(set(v[k]))
     if isinstance(v.get("checks"), dict):
         v["checks"] = {k: sorted(set(x)) for k, x in v["checks"].items()}
+    for key in ("case_name", "steps", "trigger", "outcomes"):
+        if key in r:
+            v[key] = r[key]
     return v
+
+
+def comparable(s, r):
+    if "steps" in r:
+        return r
+    from .ssd import builder
+
+    try:
+        paths = builder(s, r["case_id"])
+        if paths.name and paths.actors:
+            return r | paths.expand(r)
+    except (ValueError, KeyError, IndexError):
+        pass
+    return None
+
+
+def signature(s, r):
+    expanded = comparable(s, r)
+    return content_digest(expanded) if expanded else None
 
 
 def content_digest(r):
@@ -132,7 +155,19 @@ def compare(a, b):
     counts = Counter(dict.fromkeys(["added", "removed", "modified", "unchanged"], 0))
     for sid in dict.fromkeys([*new, *old]):
         x, y = old.get(sid), new.get(sid)
-        delta = list(changes(content(x), content(y))) if x and y else []
+        delta = []
+        if x and y:
+            left, right = comparable(a, x), comparable(b, y)
+            delta = list(changes(content(left or x), content(right or y)))
+            if not left or not right:
+                delta.append(
+                    dict(
+                        path="/source_status",
+                        before="complete" if left else "unavailable",
+                        after="complete" if right else "unavailable",
+                        reason="历史路径不可确认",
+                    )
+                )
         kind = "added" if not x else "removed" if not y else "modified" if delta else "unchanged"
         counts[kind] += 1
         for key, v in [("before", x), ("after", y)]:

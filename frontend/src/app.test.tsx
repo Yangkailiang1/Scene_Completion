@@ -1,6 +1,7 @@
 import { afterEach, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
-import { SSD, Scenarios } from "./Scenarios";
+import { CaseSsd } from "./ssd/CaseSsd";
+import { Scenarios } from "./Scenarios";
 import { Review } from "./Issues";
 import { Evaluation } from "./Evaluation";
 const ctx = {
@@ -11,6 +12,32 @@ const ctx = {
   refresh: vi.fn(),
   version: 0,
 };
+function SSD({ row, interactions }: { row: any; interactions: any[] }) {
+  const r = {
+    ...row,
+    trigger: { condition: row.reason },
+    steps: [
+      {
+        kind: "handling",
+        sender: { id: "商城", name: "商城" },
+        receiver: { id: "商家", name: "商家" },
+        text: row.response,
+      },
+    ],
+  };
+  return (
+    <CaseSsd
+      view={{ interactions }}
+      r={r}
+      groups={[]}
+      selected=""
+      onAnchor={() => {}}
+      onStep={() => {}}
+      filtered={new Set()}
+      reset={() => {}}
+    />
+  );
+}
 const interactions = [
   {
     sender: "商家",
@@ -43,9 +70,8 @@ afterEach(() => {
 });
 it("未提交时只展示异常分支，正常步骤仅作对照", () => {
   const v = render(<SSD row={row} interactions={interactions} />);
-  expect(v.container.querySelectorAll(".msg")).toHaveLength(0);
-  fireEvent.click(screen.getByRole("checkbox"));
-  expect(v.container.querySelectorAll(".dim")).toHaveLength(2);
+  expect(v.container.querySelectorAll(".rr-event")).toHaveLength(2);
+  expect(v.container.querySelectorAll(".rr-dim")).toHaveLength(2);
 });
 it("替换原返回且保留已执行请求", () => {
   const v = render(
@@ -58,8 +84,8 @@ it("替换原返回且保留已执行请求", () => {
       interactions={interactions}
     />,
   );
-  expect(v.container.querySelectorAll(".msg")).toHaveLength(1);
-  expect(v.container.textContent).toContain("替代 S");
+  expect(v.container.querySelectorAll(".rr-dim")).toHaveLength(1);
+  expect(v.container.textContent).toContain("已替代");
 });
 it("冲突后保留草稿", async () => {
   vi.stubGlobal(
@@ -124,7 +150,7 @@ it.each([
   const v = render(
     <SSD row={{ ...row, action }} interactions={interactions} />,
   );
-  expect(v.container.querySelector(".alt small")?.textContent).toBe(label);
+  expect(v.container.querySelector(".rr-alt small")?.textContent).toBe(label);
 });
 it("外部服务不可用与指标未评估分别显示", async () => {
   const { options } = await import("./common");

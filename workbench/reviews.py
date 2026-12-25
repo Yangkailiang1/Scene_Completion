@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from scene_completion.common.io import write
 from scene_completion.common.paths import children, io_path
 
-from .diff import VERSION, content_digest
+from .diff import LEGACY, VERSION, content_digest, signature
 from .storage import LOCK, Error, ensure, get, now, safe
 from .trace import find
 
@@ -66,7 +66,7 @@ class Book:
         path = safe(self.path, "inheritance.json")
         saved = get(path)
         if saved is not None:
-            return saved["items"] if saved["digest_version"] == VERSION else {}
+            return saved["items"] if saved["digest_version"] in (VERSION, LEGACY) else {}
 
         items = {}
         source = None
@@ -78,13 +78,17 @@ class Book:
                 # A missing report can freeze reviews before this run has finished 07.
                 # Preserve the prior pool then; all() still checks each arriving scenario.
                 start = old if freeze and not self.s.output else self.s
-                eligible = {sid: content_digest(r) for sid, r in start.by_id.items()}
+                eligible = {
+                    sid: value for sid, r in start.by_id.items() if (value := signature(start, r))
+                }
             prior = Book(self.db, old)
             frozen = get(safe(prior.path, "inheritance.json"))
-            saved_items = frozen["items"] if frozen and frozen["digest_version"] == VERSION else {}
+            saved_items = (
+                frozen["items"] if frozen and frozen["digest_version"] in (VERSION, LEGACY) else {}
+            )
             has_records = io_path(prior.path).is_dir()
             for sid in list(eligible):
-                if sid not in old.by_id or content_digest(old.by_id[sid]) != eligible[sid]:
+                if sid not in old.by_id or signature(old, old.by_id[sid]) != eligible[sid]:
                     del eligible[sid]
                     continue
                 if not has_records:
@@ -94,13 +98,17 @@ class Book:
                     continue
                 # A newer explicit withdrawal or invalid review blocks older opinions.
                 expected = eligible.pop(sid)
-                if (
-                    v["status"] != "pending"
-                    and v.get("digest_version") == VERSION
+                if v["status"] != "pending" and (
+                    v.get("digest_version") == VERSION
                     and v.get("content_digest") == expected
+                    or v.get("digest_version") == LEGACY
+                    and "steps" not in old.by_id[sid]
+                    and v.get("content_digest") == content_digest(old.by_id[sid])
                 ):
                     items[sid] = v | dict(
                         origin="inherited",
+                        content_digest=expected,
+                        digest_version=VERSION,
                         source_revision=v.get("source_revision", v["revision"]),
                         revision=0,
                     )
@@ -116,9 +124,11 @@ class Book:
         for sid, r in self.s.by_id.items():
             item = get(safe(self.path, sid + ".json")) if not self.s.locked else None
             row = item or prev.get(sid)
-            if (
-                row
-                and row.get("digest_version") == VERSION
+            if row and (
+                row.get("digest_version") == VERSION
+                and row.get("content_digest") == signature(self.s, r)
+                or row.get("digest_version") == LEGACY
+                and "steps" not in r
                 and row.get("content_digest") == content_digest(r)
             ):
                 result[sid] = row
@@ -165,8 +175,8 @@ class Book:
             data.update(
                 case_id=row["case_id"],
                 scenario_id=key,
-                content_digest=content_digest(row),
-                digest_version=VERSION,
+                content_digest=signature(s, row) or content_digest(row),
+                digest_version=VERSION if signature(s, row) else LEGACY,
                 origin="current",
             )
             if form.status in ("passed", "pending"):

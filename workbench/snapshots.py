@@ -17,6 +17,7 @@ class Snapshot:
     stages: dict
     output: dict | None
     stale: bool = False
+    archive: object = None
 
     @property
     def project(self):
@@ -61,20 +62,30 @@ class Snapshot:
         ]
 
     def source(self, cid=None):
-        if not self.inputs:
+        parts = ("cases", cid + ".json") if cid else ("project.json",)
+        expected = (
+            self.cases.get(cid, {}).get("case_revision") if cid else self.manifest["project_revision"]
+        )
+        if not expected:
             return None
-        try:
-            if cid:
-                p = safe(self.inputs, "cases", cid + ".json")
-                expected = self.cases[cid].get("case_revision")
-            else:
-                p = safe(self.inputs, "project.json")
-                expected = self.manifest["project_revision"]
-            value = get(p)
-            if value and digest(value) == expected:
-                return value
-        except (ValueError, KeyError, OSError):
-            pass
+        for archived in (False, True):
+            try:
+                folder = self.inputs
+                if archived:
+                    if not self.archive:
+                        continue
+                    info = get(safe(self.archive, "index.json"))
+                    if not info or any(
+                        info[k] != self.manifest[k] for k in ("project_id", "run_id", "input_revision")
+                    ):
+                        continue
+                    folder = safe(self.archive, "input")
+                if folder:
+                    value = get(safe(folder, *parts))
+                    if value and digest(value) == expected:
+                        return value
+            except (ValueError, TypeError, KeyError, OSError):
+                continue
         return None
 
     def progress(self):
@@ -173,7 +184,10 @@ def capture(path, ref, inputs):
     ensure(before == stamp(m) and checkpoint_stamp == stamp(checkpoint), "运行更新中", 409)
     result = Snapshot(path, ref, manifest, cp, inputs, stages, top)
     ensure(len(result.by_id) == len(result.scenarios), "场景 ID 重复")
+    formats = {r.get("scenario_format") for r in result.scenarios}
+    ensure(len(formats) <= 1, "场景分片格式混用", 409)
     if top is not None:
+        validate(7, top)
         ensure(
             all(
                 top[k] == manifest[k]
@@ -181,6 +195,14 @@ def capture(path, ref, inputs):
             )
             and top["scenarios"] == result.scenarios,
             "汇总与分片不一致",
+            409,
+        )
+    elif result.scenarios:
+        from scene_completion.common.io import validator
+
+        ensure(
+            validator(7).evolve(schema={"$ref": "#/$defs/shard"}).is_valid(result.scenarios),
+            "场景分片格式无效",
             409,
         )
     return result

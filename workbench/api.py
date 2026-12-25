@@ -16,6 +16,7 @@ from .discovery import Catalog
 from .evaluation_reader import publications
 from .reviews import Book, Missing, Review
 from .revisions import register
+from .ssd import case_ssd, presentation
 from .stats import review_digest, stats
 from .storage import Error, ensure, get, safe
 from .trace import find, trace
@@ -23,6 +24,14 @@ from .trace import find, trace
 P = "/api/v1/projects"
 PROJECT = P + "/{pid}"
 R = PROJECT + "/runs/{ref}"
+
+
+def compact_scene(row):
+    return {
+        k: v
+        for k, v in row.items()
+        if k not in ("steps", "trigger", "outcomes", "case_name", "decision_ids", "checks")
+    }
 
 
 def page(req, rows, filters=(), total=None):
@@ -110,7 +119,19 @@ def create_app(root=ROOT):
 
     @app.get(R + "/progress")
     def progress(b=Depends(current)):
-        return b.s.progress() | dict(reviews=stats(b)["reviews"])
+        result = b.s.progress()
+        reviews = b.all()
+        for case in result["cases"]:
+            rows = b.s.rows(case["case_id"], 7)
+            case.update(
+                scenario_count=len(rows),
+                pending_count=sum(reviews[r["scenario_id"]]["status"] == "pending" for r in rows),
+            )
+        return result | dict(reviews=stats(b)["reviews"])
+
+    @app.get(R + "/cases/{cid}/ssd")
+    def ssd(cid: str, b=Depends(current)):
+        return metadata(b.s) | case_ssd(b.db, b.s, cid)
 
     @app.get(R + "/cases/{cid}/stages/{step}")
     def stages(cid: str, step: int, request: Request, b=Depends(current)):
@@ -135,6 +156,8 @@ def create_app(root=ROOT):
             for sid, x in b.s.by_id.items()
             if include(x)
         ]
+        if q.get("compact") == "true":
+            items = [compact_scene(x) for x in items]
         return metadata(b.s) | page(
             request, items, ["case_id", "group", "concern", "template_id", "status"], len(b.s.scenarios)
         )
@@ -149,7 +172,9 @@ def create_app(root=ROOT):
             old = get(safe(b.db.root, "reviews", b.s.project, rid, sid + ".json"))
             if old:
                 history.append(old)
-        return metadata(b.s) | dict(scenario=row, review=b.all()[sid], history=history)
+        return metadata(b.s) | dict(
+            scenario=row, display=presentation(b.s, row), review=b.all()[sid], history=history
+        )
 
     @app.get(R + "/scenarios/{sid}/trace")
     def chain(sid: str, b=Depends(current)):
@@ -199,6 +224,11 @@ def create_app(root=ROOT):
                 not q.get(k) or (x["after"] or x["before"])[k] == q[k] for k in ["case_id", "concern"]
             )
         ]
+        if q.get("compact") == "true":
+            for x in result["items"]:
+                for side in ("before", "after"):
+                    if x[side]:
+                        x[side] = compact_scene(x[side])
         return result
 
     @app.get(R + "/evaluations")
