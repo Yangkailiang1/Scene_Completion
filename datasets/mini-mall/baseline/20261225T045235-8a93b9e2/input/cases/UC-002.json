@@ -1,0 +1,56 @@
+{
+  "version": "1.0",
+  "project_id": "mini-mall",
+  "id": "UC-002",
+  "name": "查询商品列表",
+  "steps": [
+    {
+      "id": "RR-002-REQ",
+      "kind": "request",
+      "text": "商家查询商品列表，提交字段为query.page、query.pageSize、query.keyword、query.productType",
+      "sender": "RR-ACTOR-MERCHANT",
+      "receiver": "RR-SYSTEM",
+      "operations": [
+        {
+          "operation": "R.R_list",
+          "target": "Product"
+        }
+      ],
+      "interface_id": "API-RR-02",
+      "input_fields": [
+        "query.page",
+        "query.pageSize",
+        "query.keyword",
+        "query.productType"
+      ]
+    },
+    {
+      "id": "RR-002-RES",
+      "kind": "response",
+      "text": "R3. MiniMallPlatform向商家返回 HTTP 200，包含items、total、page、pageSize。",
+      "sender": "RR-SYSTEM",
+      "receiver": "RR-ACTOR-MERCHANT",
+      "reply_to": "RR-002-REQ"
+    }
+  ],
+  "sr_events": [
+    {
+      "id": "A_S2-authentication",
+      "kind": "authentication",
+      "text": "S2. ProductAdminService在本地校验调用身份、数据类型及明示约束；涉及幂等键时先检查成功记录，相同内容重放成功结果，不重复请求数据库。",
+      "request_id": "RR-002-REQ"
+    },
+    {
+      "id": "A_S2-validation",
+      "kind": "validation",
+      "text": "S2. ProductAdminService在本地校验调用身份、数据类型及明示约束；涉及幂等键时先检查成功记录，相同内容重放成功结果，不重复请求数据库。",
+      "request_id": "RR-002-REQ"
+    },
+    {
+      "id": "A_S4-database",
+      "kind": "database",
+      "text": "S4. CatalogDatabaseService执行原子操作：按当前merchantId过滤商品，再按productId升序、过滤条件及分页查询；不修改商品；无匹配项返回空列表。",
+      "request_id": "RR-002-REQ"
+    }
+  ]
+}

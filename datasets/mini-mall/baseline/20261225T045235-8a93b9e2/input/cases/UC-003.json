@@ -1,0 +1,64 @@
+{
+  "version": "1.0",
+  "project_id": "mini-mall",
+  "id": "UC-003",
+  "name": "更新商品",
+  "steps": [
+    {
+      "id": "RR-003-REQ",
+      "kind": "request",
+      "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+      "sender": "RR-ACTOR-MERCHANT",
+      "receiver": "RR-SYSTEM",
+      "operations": [
+        {
+          "operation": "U",
+          "target": "Product.name"
+        },
+        {
+          "operation": "U",
+          "target": "Product.price"
+        },
+        {
+          "operation": "U",
+          "target": "Product.productType"
+        }
+      ],
+      "interface_id": "API-RR-03",
+      "input_fields": [
+        "path.productId",
+        "body.name",
+        "body.price",
+        "body.productType"
+      ]
+    },
+    {
+      "id": "RR-003-RES",
+      "kind": "response",
+      "text": "R3. MiniMallPlatform向商家返回 HTTP 200，包含productId、merchantId、name、productType、price、status、version。",
+      "sender": "RR-SYSTEM",
+      "receiver": "RR-ACTOR-MERCHANT",
+      "reply_to": "RR-003-REQ"
+    }
+  ],
+  "sr_events": [
+    {
+      "id": "A_S2-authentication",
+      "kind": "authentication",
+      "text": "S2. ProductAdminService在本地校验调用身份、数据类型及明示约束；涉及幂等键时先检查成功记录，相同内容重放成功结果，不重复请求数据库。",
+      "request_id": "RR-003-REQ"
+    },
+    {
+      "id": "A_S2-validation",
+      "kind": "validation",
+      "text": "S2. ProductAdminService在本地校验调用身份、数据类型及明示约束；涉及幂等键时先检查成功记录，相同内容重放成功结果，不重复请求数据库。",
+      "request_id": "RR-003-REQ"
+    },
+    {
+      "id": "A_S4-database",
+      "kind": "database",
+      "text": "S4. CatalogDatabaseService执行原子操作：数据库原子核对商品归属、存在性、DRAFT状态、version、名称唯一性和不可变属性，成功更新name/price并增加version。",
+      "request_id": "RR-003-REQ"
+    }
+  ]
+}
