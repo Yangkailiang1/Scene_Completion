@@ -2,7 +2,7 @@
 
 从前置模型映射出一份项目共享表和按用例拆分的 RR/SR 输入，再用七个本地步骤补全 RR 异常。生成阶段只读取标准输入，无需大模型、网络服务或旧项目代码。
 
-[本次验收](docs/acceptance.md) · [33 条输出](datasets/mini-mall/baseline/20261223T075949-b1b6cc33/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
+[本次验收](docs/acceptance.md) · [33 条输出](datasets/mini-mall/baseline/20261225T042443-83668dcd/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
 
 ## 核验工作台
 
@@ -30,7 +30,7 @@ python -m pip install -r requirements.txt
 python datasets/mini-mall/tools/map_input.py
 python -m scene_completion.cli validate
 python -m observability.run run
-python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261223T075949-b1b6cc33/input --snapshot datasets/mini-mall/baseline/20261223T075949-b1b6cc33
+python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261225T042443-83668dcd/input --snapshot datasets/mini-mall/baseline/20261225T042443-83668dcd
 ```
 
 最后一条使用锁定输入复核随项目交付的基线。复核本次运行请用 `python -m scene_completion.cli verify --snapshot <run 打印的目录>`，自定义输入时还需指定原来的 `--input`。默认输入是 datasets/mini-mall/input。项目从源码目录运行，无需全局安装。Windows PowerShell 用 `.\.venv\Scripts\Activate.ps1` 激活环境。

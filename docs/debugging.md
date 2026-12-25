@@ -22,7 +22,7 @@ python -m scene_completion.cli run --rule business.version_check
 
 ## 沿同一条异常定位
 
-以更新商品的未修改提交为例。先打开[最终输出](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/07_scenarios.json)，搜索 no_change 和 UC-003。进入[该用例的运行目录](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/cases/UC-003/)。
+以更新商品的未修改提交为例。先打开[最终输出](../datasets/mini-mall/baseline/20261225T042443-83668dcd/07_scenarios.json)，搜索 no_change 和 UC-003。进入[该用例的运行目录](../datasets/mini-mall/baseline/20261225T042443-83668dcd/cases/UC-003/)。
 
 | 步骤 | 排查字段 | 正常结果 |
 |---|---|---|
@@ -38,7 +38,7 @@ python -m scene_completion.cli run --rule business.version_check
 
 ## 基线与本地运行
 
-[锁定快照](../datasets/mini-mall/baseline/20261223T075949-b1b6cc33/)保留原 run_id。使用其 input 子目录和索引中的代码版本执行 verify。工作台的跨目录发现与 CLI 的上游复用是两件事。全新检出没有本地缓存，先执行全流程或 `--until`，再在相同的 `--runs` 下单步排查。不要修改基线来修复本地运行。
+[锁定快照](../datasets/mini-mall/baseline/20261225T042443-83668dcd/)保留原 run_id。使用其 input 子目录和索引中的代码版本执行 verify。工作台的跨目录发现与 CLI 的上游复用是两件事。全新检出没有本地缓存，先执行全流程或 `--until`，再在相同的 `--runs` 下单步排查。不要修改基线来修复本地运行。
 
 ## 恢复与验证
 

@@ -30,3 +30,13 @@ def test_locked_mini_mall_baseline():
         # A historical snapshot must only be recomputed by its own engine version.
         if digest(engine.revisions()) == manifest["template_revision"]:
             assert engine.verify(source, root) == len(output["scenarios"])
+
+
+def test_v21_snapshot_retains_business_output():
+    folder = ROOT / "datasets/mini-mall/baseline"
+    current = folder / read(folder / "index.json")["default_run_id"]
+    old = folder / "20261223T075949-b1b6cc33"
+    assert current != old
+    assert read(current / "manifest.json")["template_revision"] == digest(engine.revisions())
+    assert read(old / FILES[7])["scenarios"] == read(current / FILES[7])["scenarios"]
+    assert engine.verify(current / "input", current) == 33

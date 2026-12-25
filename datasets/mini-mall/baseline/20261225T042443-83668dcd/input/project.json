@@ -1,0 +1,276 @@
+{
+  "version": "1.0",
+  "project_id": "mini-mall",
+  "case_order": [
+    "UC-001",
+    "UC-002",
+    "UC-003",
+    "UC-004",
+    "UC-005"
+  ],
+  "actors": [
+    {
+      "id": "RR-ACTOR-MERCHANT",
+      "kind": "human",
+      "name": "商家",
+      "role": "merchant"
+    },
+    {
+      "id": "RR-SYSTEM",
+      "kind": "system",
+      "name": "MiniMallPlatform"
+    }
+  ],
+  "permissions": [],
+  "auth_exception_present": true,
+  "interfaces": [
+    {
+      "id": "API-RR-01",
+      "request_fields": [
+        {
+          "path": "body.name",
+          "required": true,
+          "type": "string",
+          "min_length": 1,
+          "max_length": 50
+        },
+        {
+          "path": "body.productType",
+          "required": true,
+          "type": "string",
+          "values": [
+            "STANDARD",
+            "SERVICE"
+          ]
+        },
+        {
+          "path": "body.price",
+          "required": true,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      ]
+    },
+    {
+      "id": "API-RR-02",
+      "request_fields": [
+        {
+          "path": "query.page",
+          "required": false,
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "path": "query.pageSize",
+          "required": false,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        {
+          "path": "query.keyword",
+          "required": false,
+          "type": "string",
+          "max_length": 30
+        },
+        {
+          "path": "query.productType",
+          "required": false,
+          "type": "string",
+          "values": [
+            "STANDARD",
+            "SERVICE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-RR-03",
+      "request_fields": [
+        {
+          "path": "path.productId",
+          "required": true,
+          "type": "string",
+          "format": "^P[0-9]{4}$"
+        },
+        {
+          "path": "body.name",
+          "required": true,
+          "type": "string",
+          "min_length": 1,
+          "max_length": 50
+        },
+        {
+          "path": "body.price",
+          "required": true,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        {
+          "path": "body.productType",
+          "required": false,
+          "type": "string",
+          "values": [
+            "STANDARD",
+            "SERVICE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "API-RR-04",
+      "request_fields": [
+        {
+          "path": "path.productId",
+          "required": true,
+          "type": "string",
+          "format": "^P[0-9]{4}$"
+        }
+      ]
+    },
+    {
+      "id": "API-RR-05",
+      "request_fields": [
+        {
+          "path": "path.productId",
+          "required": true,
+          "type": "string",
+          "format": "^P[0-9]{4}$"
+        }
+      ]
+    }
+  ],
+  "data_model": {
+    "entities": [
+      {
+        "id": "Product",
+        "name": "商品",
+        "isolated": true,
+        "attributes": {
+          "productId": "string",
+          "merchantId": "string",
+          "name": "string",
+          "productType": "string",
+          "price": "number",
+          "status": "string",
+          "version": "integer"
+        }
+      }
+    ],
+    "relations": []
+  },
+  "constraints": [
+    {
+      "id": "merchant_name",
+      "scope": "single_entity",
+      "type": "unique",
+      "operations": [
+        "C",
+        "U"
+      ],
+      "targets": [
+        "Product.name"
+      ],
+      "exception": "同一商家下已存在同名商品",
+      "source": "功能设计_spec.md:L29 同一merchantId下name不可重名"
+    },
+    {
+      "id": "draft",
+      "scope": "single_entity",
+      "type": "state",
+      "operations": [
+        "U",
+        "D"
+      ],
+      "targets": [
+        "Product"
+      ],
+      "exception": "商品不在 DRAFT 状态，不能更新或删除",
+      "source": "功能设计_spec.md:L32 仅DRAFT可更新或删除"
+    },
+    {
+      "id": "kind_fixed",
+      "scope": "single_entity",
+      "type": "state",
+      "operations": [
+        "U"
+      ],
+      "targets": [
+        "Product.productType"
+      ],
+      "exception": "更新时改变了不可修改的商品类型",
+      "source": "功能设计_spec.md:L35 Product.productType创建后不可变"
+    },
+    {
+      "id": "service_price",
+      "scope": "single_entity",
+      "type": "attribute_relation",
+      "operations": [
+        "C",
+        "U"
+      ],
+      "targets": [
+        "Product.productType",
+        "Product.price"
+      ],
+      "exception": "服务商品的价格低于 1",
+      "source": "功能设计_spec.md:L31 productType为SERVICE时price必须大于等于1"
+    },
+    {
+      "id": "publish_status",
+      "scope": "single_entity",
+      "type": "state",
+      "operations": [
+        "Publish"
+      ],
+      "targets": [
+        "Product"
+      ],
+      "exception": "商品不在 DRAFT 状态，不能发布",
+      "source": "功能设计_spec.md:L32 仅UC-005可由DRAFT改为PUBLISHED"
+    },
+    {
+      "id": "publish_price",
+      "scope": "single_entity",
+      "type": "state",
+      "operations": [
+        "Publish"
+      ],
+      "targets": [
+        "Product"
+      ],
+      "exception": "待发布商品价格不大于 0",
+      "source": "功能设计_spec.md:L193 name非空且price>0"
+    },
+    {
+      "id": "publish_name",
+      "scope": "single_entity",
+      "type": "state",
+      "operations": [
+        "Publish"
+      ],
+      "targets": [
+        "Product"
+      ],
+      "exception": "待发布商品名称为空",
+      "source": "功能设计_spec.md:L193 name非空且price>0"
+    },
+    {
+      "id": "version_check",
+      "scope": "single_entity",
+      "type": "state",
+      "operations": [
+        "U",
+        "D",
+        "Publish"
+      ],
+      "targets": [
+        "Product"
+      ],
+      "exception": "商品版本校验未通过",
+      "source": "功能设计_spec.md L126, L162, L193 核对商品版本"
+    }
+  ]
+}
