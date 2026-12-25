@@ -8,6 +8,7 @@ from .common.checks import check
 from .common.io import FILES, META, ROOT, digest, index, load_rows, read, require, validate, write
 from .common.model import inspect
 from .common.paths import children, io_path, walk
+from .common.rr_path import FORMAT
 
 PACKAGE = ROOT / "scene_completion"
 STEPS = {n: next(children(PACKAGE / "steps", f"{n:02}_*")) for n in range(1, 8)}
@@ -222,7 +223,7 @@ def run(
     checkpoint()
     if (step or until) == 7:
         complete = clean and not partial and all(r["state"] == "done" for r in records.values())
-        output = dict(meta, complete=complete, scenarios=all_scenarios)
+        output = dict(meta, scenario_format=FORMAT, complete=complete, scenarios=all_scenarios)
         validate(7, output)
         index(all_scenarios, "scenario_id")
         expected = (
@@ -293,7 +294,10 @@ def verify(folder, dest):
         data = read(dest / FILES[7])
         validate(7, data)
         index(data["scenarios"], "scenario_id")
-        require(data == dict(meta, complete=clean, scenarios=output), "07 汇总与用例分片不一致")
+        require(
+            data == dict(meta, scenario_format=FORMAT, complete=clean, scenarios=output),
+            "07 汇总与用例分片不一致",
+        )
     require(
         not any(selected in (None, cid) for cid in errors)
         and all(r["state"] != "failed" for r in m["cases"]),

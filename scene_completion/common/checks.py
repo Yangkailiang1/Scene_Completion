@@ -1,6 +1,7 @@
 """Cross-file constraints that JSON Schema alone cannot enforce."""
 
 from .io import META, candidate_id, index, require, validate
+from .rr_path import FORMAT
 
 
 def same(a, b, keys):
@@ -10,7 +11,7 @@ def same(a, b, keys):
 
 def check(ctx, n, rows, prev, meta):
     if n == 7:
-        validate(7, dict(meta, complete=False, scenarios=rows), ctx.id)
+        validate(7, dict(meta, scenario_format=FORMAT, complete=False, scenarios=rows), ctx.id)
     for j, r in enumerate(rows, 1):
         if n != 7:
             validate(n, r, f"{ctx.id}/{n:02} 第 {j} 行")
@@ -143,5 +144,14 @@ def check(ctx, n, rows, prev, meta):
                 r["prefix"] == (ctx.order[: ctx.order.index(cut) + 1] if cut else [])
                 and r["branch"].get("replaces") not in r["prefix"],
                 "alt 前缀错误",
+            )
+            steps = r["steps"]
+            require(
+                r["trigger"] == dict(condition=c["reason"], before_step_no=len(r["prefix"]) + 1)
+                and [x["no"] for x in steps] == list(range(1, len(steps) + 1))
+                and [x.get("rr_step_id") for x in steps[:-1]] == r["prefix"]
+                and steps[-1]["kind"] == "handling"
+                and steps[-1]["text"] == r["response"],
+                "异常条件或步骤不一致",
             )
             require(r["scenario_id"] == "s-" + k[2:], "场景 ID 错误")

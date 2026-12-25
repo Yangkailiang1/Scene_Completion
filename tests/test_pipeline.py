@@ -165,6 +165,11 @@ def test_external_alt_and_sr_cut(tmp_path):
         ["s1", "a", "b", "d"],
     ]
     assert tags(rows).count("llm_data") == 1
+    llm = select(rows, "llm_data")["steps"]
+    assert llm[-2]["text"] == "收到外部模型返回的数据" and llm[-2]["text_source"] == "template"
+    assert llm[-1]["receiver"]["id"] == "user"
+    assert select(rows, "timeout")["steps"][-1]["receiver"]["id"] == "user"
+    assert [s.get("rr_step_id") for s in select(rows, "timeout")["steps"]] == ["s1", "a", None]
     assert select(rows, "llm_data")["prefix"] == ["s1", "a", "b"]
     assert select(rows, "auth_failed")["prefix"] == ["s1", "a", "b"]
     assert tags(rows).count("database_failure") == 2
@@ -275,7 +280,9 @@ def test_partial_and_resume(tmp_path):
     save_case(f, c)
     changed = engine.run(f, runs)
     assert "reused_from" not in read(changed / "manifest.json")["cases"][0]
-    assert result(b) == result(changed)
+    assert [dict(r, case_name="新名称") if r["case_id"] == "UC04" else r for r in result(b)] == result(
+        changed
+    )
     p["case_order"][:2] = ["UC08", "UC04"]
     write(f / "project.json", p)
     d = engine.run(f, runs)

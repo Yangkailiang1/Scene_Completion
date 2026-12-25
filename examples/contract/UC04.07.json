@@ -1,0 +1,417 @@
+[
+  {
+    "scenario_id": "s-1c491cb5bf614566ed4f8a38569e62161c79954c42ee82685ed4bc77df2a7ff9",
+    "case_id": "UC04",
+    "step_id": "s1",
+    "candidate_id": "c-1c491cb5bf614566ed4f8a38569e62161c79954c42ee82685ed4bc77df2a7ff9",
+    "decision_ids": [
+      "d-UC04-n"
+    ],
+    "group": "human",
+    "concern": "misuse",
+    "template_id": "no_change",
+    "rule_id": "builtin.no_change",
+    "reason": "未修改任何内容直接提交",
+    "operation": "U",
+    "targets": [
+      "Instance"
+    ],
+    "slot": "receiver",
+    "branch": {
+      "position": "after",
+      "after_step_id": "s1",
+      "fragment": "alt",
+      "replaces": "s2"
+    },
+    "mount_step_id": "s2",
+    "response": "提示未修改任何内容",
+    "response_source": "template",
+    "source_id": "response.no_change",
+    "action": "stop",
+    "prefix": [
+      "s1"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "修改实例名称和描述",
+    "trigger": {
+      "condition": "未修改任何内容直接提交",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "s1",
+        "sender": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "receiver": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "text": "修改实例名称和描述",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Instance.name"
+          },
+          {
+            "operation": "U",
+            "target": "Instance.description"
+          }
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "receiver": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "text": "提示未修改任何内容",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "scenario_id": "s-64672fdb2e73b2cf04e726eb6ba319248d339b96f3f5efa11d5d4fc24c220691",
+    "case_id": "UC04",
+    "step_id": "s1",
+    "candidate_id": "c-64672fdb2e73b2cf04e726eb6ba319248d339b96f3f5efa11d5d4fc24c220691",
+    "decision_ids": [
+      "d-UC04-e"
+    ],
+    "group": "human",
+    "concern": "misuse",
+    "template_id": "unsaved_exit",
+    "rule_id": "builtin.unsaved_exit",
+    "reason": "编辑中途误退出，内容未保存",
+    "operation": "U",
+    "targets": [
+      "Instance"
+    ],
+    "slot": "receiver",
+    "branch": {
+      "position": "before",
+      "after_step_id": null,
+      "fragment": "alt"
+    },
+    "mount_step_id": "s2",
+    "response": "提示内容未保存，询问是否确认离开",
+    "response_source": "template",
+    "source_id": "response.unsaved_exit",
+    "action": "confirm_leave",
+    "prefix": [],
+    "scenario_format": "rr-path-v2",
+    "case_name": "修改实例名称和描述",
+    "trigger": {
+      "condition": "编辑中途误退出，内容未保存",
+      "before_step_no": 1
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "handling",
+        "sender": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "receiver": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "text": "提示内容未保存，询问是否确认离开",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "choice": "confirm",
+        "result": "discard"
+      },
+      {
+        "choice": "cancel",
+        "result": "continue_editing"
+      }
+    ]
+  },
+  {
+    "scenario_id": "s-0abe3b44274d82d191b7a015c045675c99b44b523f9c83147eeeb1984732d05b",
+    "case_id": "UC04",
+    "step_id": "s1",
+    "candidate_id": "c-0abe3b44274d82d191b7a015c045675c99b44b523f9c83147eeeb1984732d05b",
+    "decision_ids": [
+      "d-UC04-v"
+    ],
+    "group": "data",
+    "concern": "input",
+    "template_id": "request_invalid",
+    "rule_id": "builtin.request_invalid",
+    "reason": "输入校验失败",
+    "checks": {
+      "required": [
+        "body.displayName",
+        "body.captcha"
+      ],
+      "type": [
+        "body.displayName",
+        "body.captcha"
+      ],
+      "length": [
+        "body.displayName"
+      ],
+      "format": [
+        "body.captcha"
+      ]
+    },
+    "event_id": "V1",
+    "validation_source": "interface",
+    "slot": "data",
+    "branch": {
+      "position": "after",
+      "after_step_id": "s1",
+      "event_id": "V1",
+      "fragment": "alt"
+    },
+    "mount_step_id": "s1",
+    "response": "提示重新输入",
+    "response_source": "template",
+    "source_id": "response.request_invalid",
+    "action": "stop",
+    "prefix": [
+      "s1"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "修改实例名称和描述",
+    "trigger": {
+      "condition": "输入校验失败",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "s1",
+        "sender": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "receiver": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "text": "修改实例名称和描述",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Instance.name"
+          },
+          {
+            "operation": "U",
+            "target": "Instance.description"
+          }
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "receiver": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "text": "提示重新输入",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "scenario_id": "s-bd82e2a0549bafa0d59e9858af0941a2fd68c5a35130f1a2e0cf9d70d9829f63",
+    "case_id": "UC04",
+    "step_id": "s1",
+    "candidate_id": "c-bd82e2a0549bafa0d59e9858af0941a2fd68c5a35130f1a2e0cf9d70d9829f63",
+    "decision_ids": [
+      "d-UC04-t"
+    ],
+    "group": "data",
+    "concern": "target_object",
+    "template_id": "not_found",
+    "rule_id": "builtin.not_found",
+    "reason": "目标记忆实例不存在",
+    "operation": "U",
+    "targets": [
+      "Instance"
+    ],
+    "slot": "data.entity",
+    "branch": {
+      "position": "after",
+      "after_step_id": "s1",
+      "fragment": "alt"
+    },
+    "mount_step_id": "s1",
+    "response": "提示目标对象不存在",
+    "response_source": "template",
+    "source_id": "response.not_found",
+    "action": "stop",
+    "prefix": [
+      "s1"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "修改实例名称和描述",
+    "trigger": {
+      "condition": "目标记忆实例不存在",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "s1",
+        "sender": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "receiver": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "text": "修改实例名称和描述",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Instance.name"
+          },
+          {
+            "operation": "U",
+            "target": "Instance.description"
+          }
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "receiver": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "text": "提示目标对象不存在",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "scenario_id": "s-948d1cab0955901c1d40e034e94539fe38b78035776278e15ba258e4ad90b03a",
+    "case_id": "UC04",
+    "step_id": "s1",
+    "group": "human",
+    "concern": "authentication",
+    "template_id": "auth_failed",
+    "rule_id": "builtin.auth_failed",
+    "candidate_id": "c-948d1cab0955901c1d40e034e94539fe38b78035776278e15ba258e4ad90b03a",
+    "decision_ids": [
+      "d-UC04-a"
+    ],
+    "reason": "身份认证失败",
+    "slot": "receiver",
+    "branch": {
+      "position": "after",
+      "after_step_id": "s1",
+      "fragment": "alt",
+      "replaces": "s2"
+    },
+    "mount_step_id": "s2",
+    "response": "提示重新认证",
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.auth_failed",
+    "prefix": [
+      "s1"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "修改实例名称和描述",
+    "trigger": {
+      "condition": "身份认证失败",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "s1",
+        "sender": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "receiver": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "text": "修改实例名称和描述",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Instance.name"
+          },
+          {
+            "operation": "U",
+            "target": "Instance.description"
+          }
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "sys",
+          "name": "目标系统"
+        },
+        "receiver": {
+          "id": "user",
+          "name": "操作员"
+        },
+        "text": "提示重新认证",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  }
+]

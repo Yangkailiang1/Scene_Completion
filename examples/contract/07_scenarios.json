@@ -37,6 +37,59 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "修改实例名称和描述",
+      "trigger": {
+        "condition": "未修改任何内容直接提交",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "修改实例名称和描述",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "U",
+              "target": "Instance.name"
+            },
+            {
+              "operation": "U",
+              "target": "Instance.description"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示未修改任何内容",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -67,7 +120,39 @@
       "response_source": "template",
       "source_id": "response.unsaved_exit",
       "action": "confirm_leave",
-      "prefix": []
+      "prefix": [],
+      "scenario_format": "rr-path-v2",
+      "case_name": "修改实例名称和描述",
+      "trigger": {
+        "condition": "编辑中途误退出，内容未保存",
+        "before_step_no": 1
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示内容未保存，询问是否确认离开",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "choice": "confirm",
+          "result": "discard"
+        },
+        {
+          "choice": "cancel",
+          "result": "continue_editing"
+        }
+      ]
     },
     {
       "scenario_id": "s-0abe3b44274d82d191b7a015c045675c99b44b523f9c83147eeeb1984732d05b",
@@ -114,6 +199,59 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "修改实例名称和描述",
+      "trigger": {
+        "condition": "输入校验失败",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "修改实例名称和描述",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "U",
+              "target": "Instance.name"
+            },
+            {
+              "operation": "U",
+              "target": "Instance.description"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示重新输入",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -146,6 +284,59 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "修改实例名称和描述",
+      "trigger": {
+        "condition": "目标记忆实例不存在",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "修改实例名称和描述",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "U",
+              "target": "Instance.name"
+            },
+            {
+              "operation": "U",
+              "target": "Instance.description"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示目标对象不存在",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -175,6 +366,59 @@
       "source_id": "response.auth_failed",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "修改实例名称和描述",
+      "trigger": {
+        "condition": "身份认证失败",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "修改实例名称和描述",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "U",
+              "target": "Instance.name"
+            },
+            {
+              "operation": "U",
+              "target": "Instance.description"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示重新认证",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -207,6 +451,55 @@
       "source_id": "response.empty_list",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "查询记忆实例列表",
+      "trigger": {
+        "condition": "记忆实例列表为空",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "查询记忆实例列表",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "R.R_list",
+              "target": "Instance"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "返回空列表",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "empty_list"
+        }
       ]
     },
     {
@@ -236,6 +529,55 @@
       "source_id": "response.request_invalid",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "查询记忆实例列表",
+      "trigger": {
+        "condition": "输入数据校验失败",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "查询记忆实例列表",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "R.R_list",
+              "target": "Instance"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示重新输入数据",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -268,6 +610,55 @@
       "source_id": "response.not_found",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "查询记忆实例详情",
+      "trigger": {
+        "condition": "指定记忆实例不存在",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "查询记忆实例详情",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "R.R_detail",
+              "target": "Instance"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示记忆实例不存在",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -297,6 +688,55 @@
       "source_id": "response.request_invalid",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "查询记忆实例详情",
+      "trigger": {
+        "condition": "输入数据校验失败",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "查询记忆实例详情",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "R.R_detail",
+              "target": "Instance"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示重新输入数据",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -327,7 +767,40 @@
       "response_source": "template",
       "source_id": "response.confirm_action",
       "action": "confirm_action",
-      "prefix": []
+      "prefix": [],
+      "scenario_format": "rr-path-v2",
+      "case_name": "删除记忆库",
+      "trigger": {
+        "condition": "误触删除记忆库",
+        "before_step_no": 1
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "请再次确认是否删除记忆库",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "choice": "confirm",
+          "result": "resume",
+          "resume_step_id": "s1"
+        },
+        {
+          "choice": "cancel",
+          "result": "end"
+        }
+      ]
     },
     {
       "scenario_id": "s-ce6f9f050cf5cbc929b2785f5b206136c513bf60c61adae1428906503409831d",
@@ -359,6 +832,55 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "删除记忆库",
+      "trigger": {
+        "condition": "目标记忆库不存在",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "删除记忆库",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "D",
+              "target": "Memory"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示目标对象不存在",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -394,6 +916,55 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "删除记忆库",
+      "trigger": {
+        "condition": "级联删除后仍有记忆策略残留",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "删除记忆库",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "D",
+              "target": "Memory"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示子项未删除完毕",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -424,6 +995,55 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "删除记忆库",
+      "trigger": {
+        "condition": "删除记忆库记录失败",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "删除记忆库",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "D",
+              "target": "Memory"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示数据库操作失败",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -453,6 +1073,55 @@
       "source_id": "response.request_invalid",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "删除记忆库",
+      "trigger": {
+        "condition": "输入数据校验失败",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "删除记忆库",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "D",
+              "target": "Memory"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示重新输入数据",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -488,6 +1157,59 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "绑定流量位到广告策略",
+      "trigger": {
+        "condition": "目标广告策略不存在",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "绑定流量位到广告策略",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "Bind",
+              "target": "Slot"
+            },
+            {
+              "operation": "Bind",
+              "target": "Ad"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示绑定对象不存在",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -523,6 +1245,59 @@
       "action": "stop",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "绑定流量位到广告策略",
+      "trigger": {
+        "condition": "流量位已被其他广告策略绑定",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "绑定流量位到广告策略",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "Bind",
+              "target": "Slot"
+            },
+            {
+              "operation": "Bind",
+              "target": "Ad"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "阻止提交并弹窗提示",
+          "text_source": "constraint"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     },
     {
@@ -563,7 +1338,61 @@
       "source_id": "response.request_invalid",
       "prefix": [
         "s1"
+      ],
+      "scenario_format": "rr-path-v2",
+      "case_name": "绑定流量位到广告策略",
+      "trigger": {
+        "condition": "流量位编码缺失、类型错误或超过 32 个字符",
+        "before_step_no": 2
+      },
+      "steps": [
+        {
+          "no": 1,
+          "kind": "rr",
+          "rr_kind": "request",
+          "rr_step_id": "s1",
+          "sender": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "receiver": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "text": "绑定流量位到广告策略",
+          "text_source": "rr",
+          "operations": [
+            {
+              "operation": "Bind",
+              "target": "Slot"
+            },
+            {
+              "operation": "Bind",
+              "target": "Ad"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "kind": "handling",
+          "sender": {
+            "id": "sys",
+            "name": "目标系统"
+          },
+          "receiver": {
+            "id": "user",
+            "name": "操作员"
+          },
+          "text": "提示重新输入数据",
+          "text_source": "template"
+        }
+      ],
+      "outcomes": [
+        {
+          "result": "end"
+        }
       ]
     }
-  ]
+  ],
+  "scenario_format": "rr-path-v2"
 }

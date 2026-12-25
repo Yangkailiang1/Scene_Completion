@@ -32,6 +32,9 @@
       },
       "minItems": 0,
       "uniqueItems": true
+    },
+    "scenario_format": {
+      "const": "rr-path-v2"
     }
   },
   "required": [
@@ -271,6 +274,57 @@
         "mount_step_id": {
           "type": "string",
           "pattern": "^[^\\s.]+$"
+        },
+        "scenario_format": {
+          "const": "rr-path-v2"
+        },
+        "case_name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "condition": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "before_step_no": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "condition",
+            "before_step_no"
+          ],
+          "additionalProperties": false
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/rr"
+              },
+              {
+                "$ref": "#/$defs/handling"
+              }
+            ]
+          },
+          "minItems": 1,
+          "contains": {
+            "$ref": "#/$defs/handling"
+          },
+          "maxContains": 1
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/outcome"
+          },
+          "minItems": 1,
+          "maxItems": 2
         }
       },
       "required": [
@@ -1889,6 +1943,53 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "scenario_format"
+            ]
+          },
+          "then": {
+            "required": [
+              "scenario_format",
+              "case_name",
+              "trigger",
+              "steps",
+              "outcomes"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "scenario_format"
+                  ]
+                },
+                {
+                  "required": [
+                    "case_name"
+                  ]
+                },
+                {
+                  "required": [
+                    "trigger"
+                  ]
+                },
+                {
+                  "required": [
+                    "steps"
+                  ]
+                },
+                {
+                  "required": [
+                    "outcomes"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -1953,6 +2054,355 @@
           }
         }
       ]
+    },
+    "actor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "operation": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "pattern": "^(?:R\\.R_(?:list|detail)|(?!R(?:_list|_detail)?$)[^\\s.]+)$"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[^\\s.]+(\\.[^\\s.]+)?$"
+        }
+      },
+      "required": [
+        "operation",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "rr": {
+      "type": "object",
+      "properties": {
+        "no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "const": "rr"
+        },
+        "rr_step_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "rr_kind": {
+          "enum": [
+            "request",
+            "response"
+          ]
+        },
+        "sender": {
+          "$ref": "#/$defs/actor"
+        },
+        "receiver": {
+          "$ref": "#/$defs/actor"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "text_source": {
+          "enum": [
+            "rr",
+            "template"
+          ]
+        },
+        "reply_to": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "acting_role": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/operation"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "input_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true,
+          "description": "本次人类请求实际填写或选择的业务字段路径。缺省沿用接口业务字段，空数组跳过接口约束。"
+        }
+      },
+      "required": [
+        "no",
+        "kind",
+        "rr_step_id",
+        "rr_kind",
+        "sender",
+        "receiver",
+        "text",
+        "text_source"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "rr_kind": {
+            "const": "request"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "operations"
+        ],
+        "not": {
+          "required": [
+            "reply_to"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "reply_to"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "operations"
+              ]
+            },
+            {
+              "required": [
+                "input_fields"
+              ]
+            },
+            {
+              "required": [
+                "acting_role"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "handling": {
+      "type": "object",
+      "properties": {
+        "no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "const": "handling"
+        },
+        "sender": {
+          "$ref": "#/$defs/actor"
+        },
+        "receiver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/actor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "text_source": {
+          "enum": [
+            "template",
+            "constraint"
+          ]
+        },
+        "acting_role": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "recipient_status": {
+          "const": "unresolved"
+        }
+      },
+      "required": [
+        "no",
+        "kind",
+        "sender",
+        "receiver",
+        "text",
+        "text_source"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "receiver": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "recipient_status"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "recipient_status"
+          ]
+        }
+      }
+    },
+    "outcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "enum": [
+                "end",
+                "empty_list"
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "const": "resume"
+            },
+            "choice": {
+              "const": "confirm"
+            },
+            "resume_step_id": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "result",
+            "choice",
+            "resume_step_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "const": "discard"
+            },
+            "choice": {
+              "const": "confirm"
+            }
+          },
+          "required": [
+            "result",
+            "choice"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "enum": [
+                "end",
+                "continue_editing"
+              ]
+            },
+            "choice": {
+              "const": "cancel"
+            }
+          },
+          "required": [
+            "result",
+            "choice"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "shard": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      },
+      "anyOf": [
+        {
+          "items": {
+            "required": [
+              "scenario_format"
+            ]
+          }
+        },
+        {
+          "items": {
+            "not": {
+              "required": [
+                "scenario_format"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "if": {
+    "required": [
+      "scenario_format"
+    ]
+  },
+  "then": {
+    "properties": {
+      "scenarios": {
+        "items": {
+          "required": [
+            "scenario_format"
+          ]
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "scenarios": {
+        "items": {
+          "not": {
+            "required": [
+              "scenario_format"
+            ]
+          }
+        }
+      }
     }
   }
 }

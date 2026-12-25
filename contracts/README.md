@@ -110,7 +110,7 @@ E-R 边和业务约束分开取数，各有独立 input_id，均属 relations / 
 
 ### 07 · 最终场景
 
-V2.2 根对象和单条场景均标记 `scenario_format="rr-path-v2"`。分片顶层是数组，空数组合法。无标识的旧文件继续只读，同轮禁止混用。详情见[步骤字典和示例](../docs/v2.2-scenario-spec.md)。
+V2.2 根对象和单条场景均标记 `scenario_format="rr-path-v2"`。分片顶层是数组，空数组合法。[分片示例](../examples/contract/UC04.07.json) 对应 `$defs.shard`。无标识的旧文件继续只读，同轮禁止混用。详情见[步骤字典和示例](../docs/v2.2-scenario-spec.md)。
 
 | 新字段 | 约定 |
 |---|---|
