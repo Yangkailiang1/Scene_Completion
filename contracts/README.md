@@ -110,7 +110,7 @@ E-R 边和业务约束分开取数，各有独立 input_id，均属 relations / 
 
 ### 07 · 最终场景
 
-根对象含五个公共版本和运行字段、布尔值 `complete` 及 `scenarios` 数组。`complete` 表示项目清单中的全部用例和全局判定都已完成，局部排查固定为 false，不表示业务异常已穷尽。无 SR 的正常跳过不影响完整性。若 `project.json` 的 `case_order` 中仍有未落盘用例、或存在未解决的 `missing_input`、`error` 或缺少应有的下游记录时置假，不伪造场景。
+根对象含五个公共版本和运行字段、布尔值 `complete` 及 `scenarios` 数组。`complete` 表示项目清单中的全部用例和全局判定都已完成，局部排查固定为 false，不表示业务异常已穷尽。无 SR 的正常跳过不影响完整性。若 `project.json` 的 `case_order` 中仍有未落盘用例、或存在阻塞性的 `missing_input`、`error` 或缺少应有的下游记录时置假，不伪造场景。仅白名单内 horizontal/out_of_scope 因 isolated="unknown" 产生的 missing_input 为非阻塞缺口，仍允许全量发布、评审和修订。
 
 每个场景复制 04 的候选字段、05 的 `mount_step_id / slot / branch` 和 06 的 `response / response_source / source_id / action`，只在根保留运行字段。另加唯一字符串 `scenario_id` 与有序字符串数组 `prefix`。`prefix` 在同一用例中从首步连续截取至 `branch.after_step_id`，含该步，null 对应 `[]`。它只表示异常发生前的正常路径。后续动作由 `action` 与 `response` 表达，不拼回未实际执行的成功步骤。
 

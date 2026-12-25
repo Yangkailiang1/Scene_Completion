@@ -23,3 +23,10 @@ __pycache__/
 
 # Independent timing records
 /telemetry/
+
+# Local provenance, private source material and customer maps
+/provenance_snapshots/
+/datasets/*/source/
+!/datasets/mini-mall/source/
+/datasets/*/provenance/
+!/datasets/mini-mall/provenance/

@@ -141,11 +141,13 @@ Scene_completion_v2/
 1. 按用例从同项目快照中选择最新且可覆盖所需上游步骤的有效记录。浅层运行或分片损坏时继续向前查找。若无完整上游，自动续跑使用单轮最长有效前缀，单步排查报告缺失步骤。在 `runs/<run_id>/cases/<case_id>/` 按步保存 01–06 与 07 的单用例分片，07 分片是场景对象数组，按 07 的 `$defs.scenario` 逐项验收。每步校验通过并原子提交后才更新 `runs/<run_id>/manifest.json`。失败从最后成功步骤的下一步继续，损坏或缺失的产物从最早受影响步骤重建。
 2. 比较共享输入、单用例和规则模板版本。共享输入改动默认从 01 重算全部，用例内容改动从 01 重算该用例，仅返回模板改变则重跑 06–07。版本来源和复用记录见[字段字典](contracts/README.md)。允许指定步骤、用例、交互、关注点、模板或规则排查，局部重跑存入独立目录，不覆盖全量结果。全量与单用例可互用同一用例的分片，须同时满足关注点、交互、模板、规则四项筛选一致，输入、首请求标志、阶段版本及分片校验通过。未选中的用例保持 pending、last_completed_step=0，不写版本和复用来源。
 3. 每轮在过滤前按完整清单和用例内步骤顺序定位首个人类请求。若更早的用例尚未交付或无效，暂缓认证判定，其他关注点照常运行。首个位置确定后，受影响用例从 01 刷新首请求标志及下游认证结果。原文已有认证异常则全局不补，否则只补一次。没有人类请求时不生成。
-4. 重新汇总当前有效分片，依清单顺序发布 `runs/<run_id>/07_scenarios.json`。仅纳入本轮有效且已完成的用例，删除失效候选，不向旧结果追加。复用时换成本轮公共元数据，保留稳定 ID。清单未齐、执行有误、必要输入不足或仅运行局部时 `complete=false`。项目级认证再核对一次，严禁产生两个认证场景。
+4. 重新汇总当前有效分片，依清单顺序发布 `runs/<run_id>/07_scenarios.json`。仅纳入本轮有效且已完成的用例，删除失效候选，不向旧结果追加。复用时换成本轮公共元数据，保留稳定 ID。清单未齐、执行有误、阻塞性输入不足或仅运行局部时 `complete=false`。项目级认证再核对一次，严禁产生两个认证场景。
 
 <a id="input"></a>
 
 ## 3. 输入清单
+
+[标准输入、原文追溯与评审提速规格](docs/v2.1-input-trace-spec.md)定义了独立原文定位表。现行 v1.0 算法输入及附录 A 保持不变。
 
 一个项目对应一个输入目录，拆分为 **1 份项目共享文件 `project.json`** 与 **按用例拆分的 `cases/<case_id>.json`**，便于客户侧 Agent 逐用例生成、崩溃后断点续跑：
 
@@ -187,7 +189,7 @@ Scene_completion_v2/
 | 操作 | 读操作 R 必须细分为 `R.R_list`（列表）或 `R.R_detail`（详情）。输入、权限、约束及产物统一用完整二级名称，拒绝裸 R 与旧的无前缀写法。其余操作为 `C / U / D / Bind / Publish / Offline / Unbind / HighRisk` 或原文明确的业务动作。操作名区分大小写，业务动作不含点号。无实体操作传空数组。绑定用两个 Bind 目标，唯一匹配有向 binds 边 |
 | 单用例 SR | 可选 `sr_events`，每条事件以 `request_id` 定位本用例的 RR 用户请求。`kind` 为 `validation / authentication / database`。`after_step_id` 可标明发生在对应 RR 请求发出后、成功响应之前的哪一步之后，缺省为请求本身。SR 仅辅助判定与定位，不提取 SR 异常分支 |
 | 权限 | 每条给出 `role / operation / entity / allowed`。同一组合不能矛盾。未能明确抽取时省略 permissions 或交空数组，03 记录 skipped，禁止推断拒绝 |
-| 数据模型 | `entities` 中 `isolated` 为布尔值，`attributes` 为属性名到类型的映射。可选 `field_constraints[]` 仅列明确适用于用户输入的属性约束，结构同接口字段，path 引用本实体的属性名，若提供类型，须与 attributes 一致。客户侧内网 Agent 负责判断 E-R 图关系是否紧密，仅将紧密关系映射为 `contains`（父指向子）或 `binds`（绑定发起端指向被绑定端）写入 `relations`，其他非紧密关系前置过滤。父子链不能形成环 |
+| 数据模型 | `entities` 中 `isolated` 必填，取 true、false 或 "unknown"，`attributes` 为属性名到类型的映射。可选 `field_constraints[]` 仅列明确适用于用户输入的属性约束，结构同接口字段，path 引用本实体的属性名，若提供类型，须与 attributes 一致。客户侧内网 Agent 负责判断 E-R 图关系是否紧密，仅将紧密关系映射为 `contains`（父指向子）或 `binds`（绑定发起端指向被绑定端）写入 `relations`，其他非紧密关系前置过滤。父子链不能形成环 |
 | 交互输入 | 仅人类请求可带 `input_fields`，按本次 RR 交互列出用户实际填写或选择的业务字段路径，去重并保留原顺序。保留所选商品 ID 等用户选择值。路径可无接口约束，不要求对应实体属性。省略该字段兼容原输入，显式 `[]` 表示不使用接口字段 |
 | 接口 | 仅收人类向目标系统提交的业务字段约束。纯认证凭据头（如 `header.Authorization`、Token）归身份认证关注点处理，自动幂等键和系统维护的版本号也从 `request_fields` 与 `input_fields` 中排除。显式版本业务规则可单独保留。每个接口含 `id` 与 `request_fields`，字段须有 path 和至少一条明确约束，如必填、类型、格式、长度、最大字节数、数值上下界或枚举。未知项省略，不补造类型或必填性。仅知可选且无其他限制时不列入约束数组。`min_length=0` 不计长度下限，它和 `max_bytes=0` 均不能单独支撑有效约束。数值下限 0 和长度上限 0 有效。不对交互返回数据字段做校验或挂载关注点；外部 LLM 只要存在返回步骤即挂载异常，不检查返回字段。无接口定义时 interfaces 可填 []。接口字段无须与实体属性一一对应，实体兜底只标实体路径 |
 | 约束 | 每条规则的 `targets` 属于同一主实体，多属性表示任一命中均可。`operations` 是适用操作集合。`exception` 为已转换的异常描述，`response` 可空。跨实体规则另列 `related_entities`。单实体类型为唯一性、状态、内部属性关系，跨实体类型为关联属性或互斥。抽取依据可写入 `source` |
@@ -240,7 +242,7 @@ SSD 四元组的操作和数据通过 `operations[]` 成对表达。每项都是
 |---|---|---|---|---|
 | authentication | auth_failed | 原文未写认证异常时，项目首个人类请求一次 | 系统返回给人类的 receiver，有认证事件时按事件切入 | 提示重新认证 |
 | vertical | role_denied | 有明确权限表，且同一操作与实体同时有允许和拒绝。否则跳过。每个明确拒绝的角色一条 | sender | 用拒绝角色替换正向角色，提示无权限 |
-| horizontal | out_of_scope | 仅人类操作 isolated=true 的对象，白名单 R.R_detail、U、D、Bind | data.entity | 拒绝访问 |
+| horizontal | out_of_scope | 先限定 R.R_detail、U、D、Bind，再判定 isolated。true 启用，false 跳过，unknown 记非阻塞 missing_input | data.entity | 拒绝访问 |
 | misuse | no_change | 人类向目标系统执行 U，未修改直接提交 | 系统返回给人类的 receiver，提交后 | 提示未修改任何内容 |
 | misuse | confirm_action | 人类误触删除、发布、下线、解绑或其他明确高危操作 | 系统返回给人类的 receiver，执行前切入 | 触发二次确认，确认才执行，取消则不执行 |
 | misuse | unsaved_exit | 人类在 C 或 U 过程中误退出且有未保存内容 | 系统返回给人类的 receiver，提交前切入 | 提示内容未保存，询问是否确认离开 |
@@ -545,7 +547,7 @@ UC20 的绑定缺失和业务互斥分别保留 `binds / builtin.bind_missing`�
           "pattern": "\\S"
         },
         "isolated": {
-          "type": "boolean"
+          "enum": [true, false, "unknown"]
         },
         "attributes": {
           "type": "object",

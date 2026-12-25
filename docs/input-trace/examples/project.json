@@ -1,0 +1,63 @@
+{
+  "version": "1.0",
+  "project_id": "mini-mall",
+  "input_file": "project.json",
+  "input_revision": "ca7cc7784ae3429121d91afd8364d9fe0454dde31bc711f34c190c24b16a251d",
+  "documents": {
+    "rr": {
+      "kind": "rr",
+      "path": "source/系统需求_spec.md",
+      "sha256": "308682507a3f98c937f8ab39a105883cdbcbaa1cde98766ffe65376437d1c788"
+    },
+    "design": {
+      "kind": "sr",
+      "path": "source/功能设计_spec.md",
+      "sha256": "bd0c2eab93e3064bbe4f6bf64e432bf83f3e583ee4ce6fccaaf49bc9cf6db152"
+    },
+    "api": {
+      "kind": "intermediate",
+      "path": "source/api_extraction.json",
+      "sha256": "6ec43e7048bf8aca92ba1fb6d3ed919f671b504f88ad16e4d8b4621a2ea19f4d"
+    }
+  },
+  "links": {
+    "/constraints/0": {
+      "source_refs": [
+        {
+          "document_id": "design",
+          "line_start": 29,
+          "line_end": 29
+        },
+        {
+          "document_id": "rr",
+          "line_start": 89,
+          "line_end": 89
+        }
+      ]
+    },
+    "/interfaces/2/request_fields/1": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 79,
+          "line_end": 79
+        }
+      ],
+      "via": [
+        {
+          "document_id": "api",
+          "pointer": "/apis/4/API请求参数"
+        }
+      ]
+    },
+    "/data_model/entities/0/isolated": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 88,
+          "line_end": 88
+        }
+      ]
+    }
+  }
+}

@@ -186,7 +186,7 @@
           "pattern": "\\S"
         },
         "isolated": {
-          "type": "boolean"
+          "enum": [true, false, "unknown"]
         },
         "attributes": {
           "type": "object",
