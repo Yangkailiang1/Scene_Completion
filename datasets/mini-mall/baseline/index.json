@@ -1,6 +1,6 @@
 {
   "project_id": "mini-mall",
-  "default_run_id": "20261225T045235-8a93b9e2",
+  "default_run_id": "20261225T064740-4fc28e0d",
   "snapshots": [
     {
       "run_id": "20261223T075949-b1b6cc33",
@@ -159,6 +159,59 @@
         "cases/UC-001/05_attachments.jsonl": "27eef0bb47ace26d4f0fc920283ef374cac68e66a6c0c4a4d4811e08a6e1115a",
         "07_scenarios.json": "e32040ed063393cec31d0854858390e4f05fe4445b1d120df9124882fe2aac9c",
         "manifest.json": "b87585eee334401d70792222f1911859c18d91cc4215f6bdbdc0b27836e7ef49"
+      }
+    },
+    {
+      "run_id": "20261225T064740-4fc28e0d",
+      "project_revision": "ca7cc7784ae3429121d91afd8364d9fe0454dde31bc711f34c190c24b16a251d",
+      "input_revision": "74386a075891c116b2ef2216f10650dd752e86f861ded61923f76b96f4d641af",
+      "template_revision": "84d4c76eb37008c4687d418eaf46343fa1787227de7c1b89bed37c77ccf01aa7",
+      "code_commit": "cc8bd2c345da89c8acc8d2ff562a9f38fab7aa33",
+      "sha256": {
+        "checkpoint.json": "4bd287ec74bcca925a16fc15becafcbb1f316d7dcbbf703249c77b670a6c58db",
+        "input/project.json": "c58587f0e1fcf2fa172173b47453b1d270ff39dbb7277e3d77ed5b962962aae8",
+        "input/cases/UC-001.json": "56f4adf93f57804e8fd3e0c842d09325a093bb0ec5934d0ef7e8661675c1bffa",
+        "input/cases/UC-004.json": "5f49dbd833b7be2bf9d9197dd4d5dd1b6b3c2354949407559421115bcafb6e30",
+        "input/cases/UC-005.json": "25d9504ea5a0991da033cb631ef8b32be17d95dfa0ad6be6d0732bb0fca9fea7",
+        "input/cases/UC-002.json": "0ad991703c175b367aca8fefa5d020617919fb7ffd478e8c7d48870f93598ce3",
+        "input/cases/UC-003.json": "4e54656c1f1b12c8d6475a82d5d4b4dd5dce6a11aad6ef5a247ff04f9ea01811",
+        "cases/UC-005/04_candidates.jsonl": "cd311a6ac7cf9ef5be9e5f1afea7153a3f430b5f2eab76d603d26c8c0858bbef",
+        "cases/UC-005/01_interactions.jsonl": "9490c7afa377ea110e54036ba386c3c348ecbc7be2f0a0417ab47bd738eee981",
+        "cases/UC-005/03_decisions.jsonl": "d1caaa16807c960efe931d23041cfb4e4f6bc7286cfa58a245f17bd45d9478e7",
+        "cases/UC-005/06_responses.jsonl": "5050a82af6a4de1e315ded27d9ddabceea50ff41ad6df0dfc2c856e9cf3c450f",
+        "cases/UC-005/07_scenarios.json": "de1278012e353eefca1539e0e7fb303139e5d400b454bdde4b4cbfbd189e23d9",
+        "cases/UC-005/02_inputs.jsonl": "808f1c05c7d840d1504578c7b9e5beccf0c3dd12d434b11277c10efdad45bb49",
+        "cases/UC-005/05_attachments.jsonl": "a1944596ccc6ea74e94a92bdd15fcbd7d0661046e917c48c901193d4c1508077",
+        "cases/UC-002/04_candidates.jsonl": "f24502613850bd656828815add1704d587a26cac2ea4768d97766a5435ef256a",
+        "cases/UC-002/01_interactions.jsonl": "38345a12ca1af5e1f5b3104ce48311451c9af6cd2ad3d5acdae8c6c70668ceb7",
+        "cases/UC-002/03_decisions.jsonl": "e141d92a9c7877c4c7ec4bd25e4f33e2cfe763cda5ef9d288441bb3f811c10be",
+        "cases/UC-002/06_responses.jsonl": "cdcaea866fc5cb776f22650d4318b31c89e9865ce54d6b0054cfcc85db0d7248",
+        "cases/UC-002/07_scenarios.json": "da47f8f52482a4f979b13a8b0dc228fe0d15b46f8f93a3d0f15946217060c5c6",
+        "cases/UC-002/02_inputs.jsonl": "3c9af1f66fb750d99cf4791bc8678ccd4d735b1dc4e88479a0c461aa7d6ae2a3",
+        "cases/UC-002/05_attachments.jsonl": "7ef79dc36b760d1fdafa2b4dc34046897a3f0f992a34535c33a971ed2a110d7c",
+        "cases/UC-003/04_candidates.jsonl": "5cf470752b035609845cf31ee7aa08b96918edaafe2141029e09913125f589aa",
+        "cases/UC-003/01_interactions.jsonl": "4051bdcb01199f03ee18f84f4cee56e224e41863a57eb7f5b363f768b463d5b0",
+        "cases/UC-003/03_decisions.jsonl": "bc6feae9cb3dabb8eb10d8f2c7d6e8e0426e9418ac6072aba1f698dbba5dffbe",
+        "cases/UC-003/06_responses.jsonl": "3c7ab0c9755dbbdb557eb52368b5eec0cd466e07017d0b999111ea511787eba0",
+        "cases/UC-003/07_scenarios.json": "e5cb107261ec663863ec5f640b6d3238bf8afb12729908731d7ee10db3ef9659",
+        "cases/UC-003/02_inputs.jsonl": "f950f3d60726bced525af09777e07073904cf3a7bcde2a80871b6a3c497cfe0e",
+        "cases/UC-003/05_attachments.jsonl": "851ff7a48c382e74b3c52a880b8d7efe13d4ac2f00fd1def7dc2d414fe486185",
+        "cases/UC-004/04_candidates.jsonl": "daaf65869d7bf0c19e4726652cec4b90f1cb498b570cffd20562543fada22554",
+        "cases/UC-004/01_interactions.jsonl": "1de4ab43fdc9d359197d7c739f97ca7cb1b0c5d622b05b5d472d5e3c740f5788",
+        "cases/UC-004/03_decisions.jsonl": "7d6619ea4c13903399c3d3f6aace3d69174f470d47942a4cc4d11673b109736d",
+        "cases/UC-004/06_responses.jsonl": "76e2dfaf5d71e7321cec981c14c435aa6bb8e9312b2c8cafa1c3f51045ccc198",
+        "cases/UC-004/07_scenarios.json": "5d47366360f9ae1fa81c8895a50972cd06e0973dbae803646ba70c31423b5611",
+        "cases/UC-004/02_inputs.jsonl": "af116320517d3dd35ec19719bdfcaf825c6c2ea26c8cddc276dec3b3f01c6a12",
+        "cases/UC-004/05_attachments.jsonl": "97bfec0b49a18b50da77b13a07f637deb9829cd73ab970f87ee1b34e873a9ab0",
+        "cases/UC-001/04_candidates.jsonl": "2db1db4b15591a39b09ced550ca4d009d66501c2fb2cf1b877fc5a0c3f2a90cd",
+        "cases/UC-001/01_interactions.jsonl": "fd43cf60cd669d25229e80a4375ceee69adbb92aac6ec4b889c07aba50c97c2a",
+        "cases/UC-001/03_decisions.jsonl": "176a355ed71dc426a02dff95a2fd3391473c12d781e5e74d0672661ad4b4fd21",
+        "cases/UC-001/06_responses.jsonl": "ae7f0d98207a9de7e42669a27716f2c7ddad96032f4c795c9c53b749a90e900d",
+        "cases/UC-001/07_scenarios.json": "871344ca64138f3caa5d0cdcf4e7cf52abd9d949ba7155832db212f3493a41d5",
+        "cases/UC-001/02_inputs.jsonl": "f71276940e5c6b8a4d880e4fc59b4db92152b0655fd661e80ca28b44df9983f7",
+        "cases/UC-001/05_attachments.jsonl": "53ae9dde6b3af82cd5a5d9db27356bac8b3865e0be9b22ae7f60168e42dce63b",
+        "07_scenarios.json": "40418da4fe8c390b4b2bf8cc41a1037af418e4aff413f4b8d86dd36fdd012a50",
+        "manifest.json": "09939ffdad42de5c27f312d2dc39ff02a20f21186eca0b2eb1907b5ed52cffe2"
       }
     }
   ]

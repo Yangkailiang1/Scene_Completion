@@ -47,7 +47,12 @@ jobs:
             if ($page.StatusCode -ne 200 -or $page.Content -notmatch '/assets/') { throw 'UI' }
             $projects = Invoke-RestMethod 'http://127.0.0.1:8765/api/v1/projects'
             if (($projects | ConvertTo-Json -Depth 8) -notmatch 'mini-mall') { throw 'API' }
-            Write-Output 'Loopback UI and API OK'
+            $root = "http://127.0.0.1:8765/api/v1/projects/mini-mall/runs/$($run.Name)"
+            $ssd = Invoke-RestMethod "$root/cases/UC-003/ssd"
+            if ($ssd.interactions.Count -ne 2 -or $ssd.entities[0].id -ne 'Product' -or $ssd.interactions[0].step_label -ne 'R1') { throw 'SSD' }
+            $output = Get-Content (Join-Path $run.FullName '07_scenarios.json') -Raw -Encoding utf8 | ConvertFrom-Json
+            if ($output.scenario_format -ne 'rr-path-v2' -or $output.scenarios.Count -ne 33 -or $output.scenarios[0].steps[-1].kind -ne 'handling') { throw 'RR path' }
+            Write-Output 'Loopback UI, SSD and 33 RR paths OK'
           } finally {
             if (!$proc.HasExited) { taskkill /T /F /PID $proc.Id }
             Get-Content server.log,errors.log

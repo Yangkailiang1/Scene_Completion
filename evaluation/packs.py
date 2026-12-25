@@ -31,6 +31,11 @@ def compact(units):
     # do not belong in the review payload.
     skip = {
         "scenario_id",
+        "scenario_format",
+        "steps",
+        "trigger",
+        "outcomes",
+        "case_name",
         "id",
         "candidate_id",
         "decision_ids",

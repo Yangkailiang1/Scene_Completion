@@ -59,6 +59,7 @@ const row = {
   trigger: { condition: "无操作权限" },
   steps: [
     {
+      no: 1,
       kind: "handling",
       sender: { id: "S", name: "商城" },
       receiver: { id: "A", name: "商家" },

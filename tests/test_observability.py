@@ -35,11 +35,11 @@ def test_timing_chain(tmp_path):
         assert len(r) == 4 and r[3]["elapsed_ns"] > 0 and r[0]["original"]["run_id"] == a.name
         assert r[0]["reused_from"] == b.name and "elapsed_ns" not in r[0]
         assert info(b)["stages"][0]["mean_ns"] is None
+        bases = ROOT / "datasets/mini-mall/baseline"
+        baseline = bases / read(bases / "index.json")["default_run_id"]
         assert (
             read(a / "07_scenarios.json")["scenarios"]
-            == read(next((ROOT / "datasets/mini-mall/baseline").glob("*/07_scenarios.json")))[
-                "scenarios"
-            ]
+            == read(baseline / "07_scenarios.json")["scenarios"]
         )
 
 

@@ -2,7 +2,7 @@
 
 从前置模型映射出一份项目共享表和按用例拆分的 RR/SR 输入，再用七个本地步骤补全 RR 异常。生成阶段只读取标准输入，无需大模型、网络服务或旧项目代码。
 
-[本次验收](docs/acceptance.md) · [33 条输出](datasets/mini-mall/baseline/20261225T045235-8a93b9e2/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
+[本次验收](docs/acceptance.md) · [33 条输出](datasets/mini-mall/baseline/20261225T064740-4fc28e0d/07_scenarios.json) · [开发规格](SPEC.md) · [字段字典](contracts/README.md) · [逐步排查](docs/debugging.md) · [前端核验工作台设计](docs/frontend-spec.md) · [客户映射 Skill](skills/scene-input-mapping/SKILL.md)
 
 Windows 用户若遇到旧版 RR 导出报 WinError 206，可在工作台重试导出，沿用已保存的业务决定。新版使用短目录，路径与原文的对应关系见[交付说明](docs/workbench.md)。
 
@@ -11,6 +11,10 @@ Windows 用户若遇到旧版 RR 导出报 WinError 206，可在工作台重试�
 客户下载 GitHub Release 的 **Scene_completion_v2-win64-offline.zip**，解压至短路径，双击 start_workbench.bat，打开 http://127.0.0.1:8765/ 。包内有 Python 3.12.10、预装依赖、离线 wheels 和前端静态文件。内网 Agent 只使用 `.\runtime\python\python.exe -X utf8`，严禁安装 Node 或联网装包。详见 [Windows 操作手册](README_WINDOWS.txt)。
 
 Scene_completion_v2.zip 是不含运行时的源码包，同样带有已构建前端。两份包都从已提交的 Git 版本生成。发行维护流程见[构建与验收](docs/windows-bundle.md)。
+
+## V2.2 完整场景与用例 SSD
+
+新版 [07 场景](docs/v2.2-scenario-spec.md) 自带步骤、触发条件、反馈与可选结果。打开「场景核验」选择用例，在[完整 SSD](docs/v2.2-use-case-ssd-spec.md)上点击挂载标记筛选异常，或从左侧异常直接定位分支。对比模式支持查看基准中已消失的用例。历史快照无需重跑即可浏览。
 
 ## 核验工作台
 
@@ -45,7 +49,7 @@ python datasets/mini-mall/tools/map_input.py
 python -m scene_completion.cli validate
 python -m provenance.cli validate --project mini-mall
 python -m observability.run run
-python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261225T045235-8a93b9e2/input --snapshot datasets/mini-mall/baseline/20261225T045235-8a93b9e2
+python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261225T064740-4fc28e0d/input --snapshot datasets/mini-mall/baseline/20261225T064740-4fc28e0d
 ```
 
 最后一条使用锁定输入复核随项目交付的基线。复核本次运行请用 `python -m scene_completion.cli verify --snapshot <run 打印的目录>`，自定义输入时还需指定原来的 `--input`。默认输入是 datasets/mini-mall/input。项目从源码目录运行，无需全局安装。Windows PowerShell 用 `.\.venv\Scripts\Activate.ps1` 激活环境。

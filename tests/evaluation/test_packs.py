@@ -64,7 +64,16 @@ def test_partition_and_resume(tmp_path, batch):
         return evaluate(tmp_path, P, "trial", cmd, **kw)
 
     before = run("candidates")
+    assert "steps" in read(batch / "frozen.json")["scenarios"][0]
     assert run("pack")["automatic"] == 3
+    payload = read(batch / "packs/units.json")["G"]
+    assert len(payload) == 33
+    assert all(
+        "reason" in x
+        and "response" in x
+        and not ({"trigger", "outcomes", "steps", "case_name", "scenario_format"} & x.keys())
+        for x in payload.values()
+    )
     assert main(["check-packs", "--project", P, "--batch", "trial"], tmp_path) == 2
     m = decide(batch)
     assert (batch / "packs/cross_case.json").exists()

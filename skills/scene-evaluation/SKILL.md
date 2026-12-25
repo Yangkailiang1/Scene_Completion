@@ -61,3 +61,7 @@ python -m evaluation.cli score --project "$PROJECT" --batch "$BATCH" --eval-id "
 ## RR 原文修订交付
 
 用户要求在原文里展示补充场景时，接着执行 [Markdown 修订交付](references/rr-revision.md)。只做 E 对齐时允许无 GT，必须实际检查完 G_E，禁止伪造 GT。制作审阅稿后由业务人员决定，Agent 不替人接受。原件、G 与原核验结论保持不变。
+
+## V2.2
+
+V2.2 的 07 每条场景有 steps、trigger、outcomes。只按 scenario_id 计一次，确认与取消不拆分。使用新批次冻结 G。分包仍传精简语义，有疑问再按 ID 回看冻结场景。原文建议只写具体分叉条件及处理，不重复粘贴正常路径。

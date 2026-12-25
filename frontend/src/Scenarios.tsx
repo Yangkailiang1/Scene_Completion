@@ -382,13 +382,30 @@ export function Scenarios({
           (delta.has(r.scenario_id) &&
             (!removed || delta.get(r.scenario_id)?.kind === "removed"))),
     );
-    if (!hits.length) return;
+    if (!hits.length) {
+      if (!diff) {
+        set({});
+        focus(g.key);
+        inspect("");
+        pick(g.rows.length === 1 ? g.rows[0].scenario_id : "");
+      }
+      return;
+    }
     focus(g.key);
     inspect("");
     setBaseChart(removed);
     pick(hits.length === 1 ? hits[0].scenario_id : "");
   }
   const shown = view ? anchors(view, visible) : [];
+  const loading =
+    (removed ? !previous.value : !source.value) &&
+    !source.error &&
+    !previous.error;
+  const side = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (side.current) side.current.scrollTop = 0;
+  }, [id, step, cid]);
+
   const selectionRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     selectionRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -647,15 +664,17 @@ export function Scenarios({
               {!visible.length && (
                 <Empty
                   text={
-                    view.stage_07_ready && !list.length
-                      ? "本轮 0 条"
-                      : "当前范围没有场景"
+                    loading
+                      ? "正在加载用例场景…"
+                      : view.stage_07_ready && !list.length
+                        ? "本轮 0 条"
+                        : "当前范围没有场景"
                   }
                 />
               )}
             </div>
             <CaseSsd
-              key={root + cid}
+              key={JSON.stringify([root, cid])}
               view={view}
               groups={groups}
               r={active}
@@ -678,12 +697,12 @@ export function Scenarios({
               }}
               reset={reset}
             />
-            <div className="panel rr-side">
+            <div className="panel rr-side" ref={side}>
               {step ? (
                 <DecisionList {...{ ctx, root, cid, step, locked }} />
               ) : selected && active ? (
                 <Detail
-                  key={root + id}
+                  key={JSON.stringify([root, id])}
                   {...{ ctx, root, view, locked }}
                   r={active}
                   d={delta.get(id)}

@@ -11,7 +11,7 @@ python -m workbench
 
 打开 [本地工作台](http://127.0.0.1:8765)。可用 `--port` 指定其他端口。默认以代码所在项目为根目录，传 `python -m workbench --root .` 则从当前目录读取数据、前端构建和核验记录。服务仅监听本机，使用一个进程。内网 Agent 和工作台需要共享同一份项目目录。浏览器不执行算法。
 
-ZIP 带有 frontend/dist。Git 检出后首次启动前需要先构建静态资源。
+Git 分支及 ZIP 都带有 frontend/dist。以下命令仅用于联网开发机修改前端后的重新构建。
 
 ```sh
 cd frontend
@@ -27,9 +27,15 @@ cd ..
 
 - Agent 按[映射说明](../skills/scene-input-mapping/SKILL.md)准备标准输入并执行七步命令。没有本地运行时可以查看默认黄金基线，基线只读。需要本地商城运行时由 Agent 执行 `python -m observability.run run`。
 - 运行进度页自动跟随，选一个历史版本或进入核验页后固定当前轮。新版本到达时可切回最新进展。无心跳时页面只能确认文件进展。Agent 自报样例见[工作台规格](frontend-spec.md#31-自动跟随内网-agent)。
-- 点矩阵的 03 查看跳过与缺输入，点击 07 进入单条场景。按识别或挂载交互筛选。在核验栏标记通过、存疑、误报或撤销。首次保存时冻结沿用版本。冲突时保留草稿并核对最新记录。
+- 点矩阵的 03 查看跳过与缺输入，点击 07 进入用例全图。按识别或挂载交互筛选。在核验栏标记通过、存疑、误报或撤销。首次保存时冻结沿用版本。冲突时保留草稿并核对最新记录。
 - 在 01、03 跳过项、指定交互或仅 GT 行记录漏报。问题抽屉支持修订、撤销和恢复。核验只写入 reviews，备份时保留此目录。跨轮比较用独立选择器，未完成用例不判为消失。
 - 三方评审读取[离线评测 Skill](../skills/scene-evaluation/SKILL.md)发布的记录。评审版本绑定冻结的 G。两项比例为相对于所交付证据的场景指标。未评估、部分结果和不适用应分别解读。
+
+## 用例 SSD
+
+选择 UC-003，点“目标实体 · 商品”查看 7 条异常。点击左侧异常展开一个 alt，右侧依次列出已执行步骤、条件、系统处理和结果。未执行消息只作对照。点击交互正文检查 03，Esc 收起分支。全项目搜索按用例和场景定位。跨轮对比可只看有变化的用例，消失的场景在基准图中只读查看。
+
+以 `R=/api/v1/projects/{pid}/runs/{ref}` 为前缀，GET R/progress 返回每例的 scenario_count、pending_count。GET R/cases/{cid}/ssd 取已提交 01 和同版名称，返回 actors、entities、interactions、source_status、stage_07_ready 和 published。只有本轮已校验的原文定位表能提供 step_label。GET R/scenarios 和 GET R/diff 可带 compact=true。GET R/scenarios/{sid} 的 scenario 是原记录，display 是统一文字路径。旧版没有同版输入时仅显示有依据的信息，跨轮无法确认的路径不沿用核验。
 
 ## Agent 分析命令
 

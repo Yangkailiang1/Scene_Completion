@@ -1,0 +1,1036 @@
+[
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "human",
+    "concern": "horizontal",
+    "template_id": "out_of_scope",
+    "rule_id": "builtin.out_of_scope",
+    "operation": "U",
+    "targets": [
+      "Product"
+    ],
+    "candidate_id": "c-939bc3c0e74027d97d5c52904c0a0b68a5724f35b906338b4a7b4500d2e83bb9",
+    "decision_ids": [
+      "d-799d517c4e6439e801e4e69382925391cd179c5a24e5a8480c21937aa9d714ce"
+    ],
+    "reason": "用户尝试访问其他用户的商品",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.out_of_scope",
+    "response": "拒绝访问并提示无权限",
+    "scenario_id": "s-939bc3c0e74027d97d5c52904c0a0b68a5724f35b906338b4a7b4500d2e83bb9",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "用户尝试访问其他用户的商品",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "拒绝访问并提示无权限",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "human",
+    "concern": "misuse",
+    "template_id": "no_change",
+    "rule_id": "builtin.no_change",
+    "operation": "U",
+    "targets": [
+      "Product"
+    ],
+    "candidate_id": "c-5c609b3c183324bec36718d4f4e1cd19e53f5a5e26d7ac3e376e7d2ba7c35c90",
+    "decision_ids": [
+      "d-d748263238c9c40b9c0068ded0bb60e5f6ed8a7a3c8a444465720b06108ed4f5"
+    ],
+    "reason": "未修改商品的任何内容就提交",
+    "mount_step_id": "RR-003-RES",
+    "slot": "receiver",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ",
+      "replaces": "RR-003-RES"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.no_change",
+    "response": "提示未修改任何内容",
+    "scenario_id": "s-5c609b3c183324bec36718d4f4e1cd19e53f5a5e26d7ac3e376e7d2ba7c35c90",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "未修改商品的任何内容就提交",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示未修改任何内容",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "human",
+    "concern": "misuse",
+    "template_id": "unsaved_exit",
+    "rule_id": "builtin.unsaved_exit",
+    "operation": "U",
+    "targets": [
+      "Product"
+    ],
+    "candidate_id": "c-8c4aaec8f878dffe4450b91981e4ea0076663af04ad7afceb02c552aad78e13c",
+    "decision_ids": [
+      "d-a8eaf989dd49c99a63d3bd269b50ddf69fc071fb744dba4c985aa02728501882"
+    ],
+    "reason": "编辑商品时未保存就退出",
+    "mount_step_id": "RR-003-RES",
+    "slot": "receiver",
+    "branch": {
+      "fragment": "alt",
+      "position": "before",
+      "after_step_id": null
+    },
+    "action": "confirm_leave",
+    "response_source": "template",
+    "source_id": "response.unsaved_exit",
+    "response": "提示内容未保存，确认离开则放弃编辑，取消则继续编辑",
+    "scenario_id": "s-8c4aaec8f878dffe4450b91981e4ea0076663af04ad7afceb02c552aad78e13c",
+    "prefix": [],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "编辑商品时未保存就退出",
+      "before_step_no": 1
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示内容未保存，确认离开则放弃编辑，取消则继续编辑",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "choice": "confirm",
+        "result": "discard"
+      },
+      {
+        "choice": "cancel",
+        "result": "continue_editing"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "input",
+    "template_id": "request_invalid",
+    "rule_id": "builtin.request_invalid",
+    "event_id": "A_S2-validation",
+    "reason": "输入数据校验失败，涉及字段为path.productId（缺失、类型不符合 string、格式不符合 ^P[0-9]{4}$）、body.name（缺失、类型不符合 string、长度小于 1、长度大于 50）、body.price（缺失、类型不符合 number、数值小于 0、数值大于 10000）、body.productType（类型不符合 string、取值超出 [STANDARD, SERVICE]）",
+    "validation_source": "interface",
+    "checks": {
+      "required": [
+        "path.productId",
+        "body.name",
+        "body.price"
+      ],
+      "type": [
+        "path.productId",
+        "body.name",
+        "body.price",
+        "body.productType"
+      ],
+      "format": [
+        "path.productId"
+      ],
+      "length": [
+        "body.name"
+      ],
+      "range": [
+        "body.price",
+        "body.productType"
+      ]
+    },
+    "candidate_id": "c-da52faae028b12c2ac12aa61be5014102f7d43b802b394110dce60d363d24029",
+    "decision_ids": [
+      "d-9d8c9ed094b017ebb94e011b117a27a88beb45350abd67d19a004218677d1f45"
+    ],
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ",
+      "event_id": "A_S2-validation"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.request_invalid",
+    "response": "提示输入数据校验失败，请检查并重新输入",
+    "scenario_id": "s-da52faae028b12c2ac12aa61be5014102f7d43b802b394110dce60d363d24029",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "输入数据校验失败，涉及字段为path.productId（缺失、类型不符合 string、格式不符合 ^P[0-9]{4}$）、body.name（缺失、类型不符合 string、长度小于 1、长度大于 50）、body.price（缺失、类型不符合 number、数值小于 0、数值大于 10000）、body.productType（类型不符合 string、取值超出 [STANDARD, SERVICE]）",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示输入数据校验失败，请检查并重新输入",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "target_object",
+    "template_id": "not_found",
+    "rule_id": "builtin.not_found",
+    "operation": "U",
+    "targets": [
+      "Product"
+    ],
+    "candidate_id": "c-149a1eb4e2cd54efcb6f6b7648f5d1b5a6d3a9bc92bbe8b5b0858a8fa71816c5",
+    "decision_ids": [
+      "d-60118ae6c3d2df4df26a44dbd033a3a71443a082f3921c9278d817f55154c47c"
+    ],
+    "reason": "指定的商品不存在",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.not_found",
+    "response": "提示目标对象不存在",
+    "scenario_id": "s-149a1eb4e2cd54efcb6f6b7648f5d1b5a6d3a9bc92bbe8b5b0858a8fa71816c5",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "指定的商品不存在",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示目标对象不存在",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "single_entity",
+    "template_id": "unique",
+    "rule_id": "business.merchant_name",
+    "operation": "U",
+    "targets": [
+      "Product.name"
+    ],
+    "candidate_id": "c-cdc594b3498759c99e5ad846fbfc23b98884af75562c87657a04d6900a053a78",
+    "decision_ids": [
+      "d-8728afdc6779c1c46dacfc68b644b3a69a7931edcfe9baa90bc0f11de7a3639a"
+    ],
+    "reason": "同一商家下已存在同名商品",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.unique",
+    "response": "提示同一商家下已存在同名商品",
+    "scenario_id": "s-cdc594b3498759c99e5ad846fbfc23b98884af75562c87657a04d6900a053a78",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "同一商家下已存在同名商品",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示同一商家下已存在同名商品",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "single_entity",
+    "template_id": "state",
+    "rule_id": "business.draft",
+    "operation": "U",
+    "targets": [
+      "Product"
+    ],
+    "candidate_id": "c-791b0a6d34b7ce2c3602d329351c490f5da23e09bdaea99448aee930e9a4ae56",
+    "decision_ids": [
+      "d-a12bb11f3041d405c69c422daae360752caa8cfcdbbd4a25d3792ba8ff3b2453"
+    ],
+    "reason": "商品不在 DRAFT 状态，不能更新或删除",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.state",
+    "response": "提示商品不在 DRAFT 状态，不能更新或删除",
+    "scenario_id": "s-791b0a6d34b7ce2c3602d329351c490f5da23e09bdaea99448aee930e9a4ae56",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "商品不在 DRAFT 状态，不能更新或删除",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示商品不在 DRAFT 状态，不能更新或删除",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "single_entity",
+    "template_id": "state",
+    "rule_id": "business.kind_fixed",
+    "operation": "U",
+    "targets": [
+      "Product.productType"
+    ],
+    "candidate_id": "c-85c0a267735614dfad342db303d8fdce7a0770d606d152c46782b79280099e8d",
+    "decision_ids": [
+      "d-9692a968335bc8fa1bff6ba73e97db75f381ca9407a4a7f3d8caac88b0c8d6d0"
+    ],
+    "reason": "更新时改变了不可修改的商品类型",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.state",
+    "response": "提示更新时改变了不可修改的商品类型",
+    "scenario_id": "s-85c0a267735614dfad342db303d8fdce7a0770d606d152c46782b79280099e8d",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "更新时改变了不可修改的商品类型",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示更新时改变了不可修改的商品类型",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "single_entity",
+    "template_id": "attribute_relation",
+    "rule_id": "business.service_price",
+    "operation": "U",
+    "targets": [
+      "Product.productType",
+      "Product.price"
+    ],
+    "candidate_id": "c-d6e955afa1f59fdebb9bd46f3bc3b86610b5e057e42042ab41d53ac5ef721d6c",
+    "decision_ids": [
+      "d-eee73b29d30a46a221049a4f1d69d4e1b2cfa02c8f8f439082197f37e3182989"
+    ],
+    "reason": "服务商品的价格低于 1",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.attribute_relation",
+    "response": "提示服务商品的价格低于 1",
+    "scenario_id": "s-d6e955afa1f59fdebb9bd46f3bc3b86610b5e057e42042ab41d53ac5ef721d6c",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "服务商品的价格低于 1",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示服务商品的价格低于 1",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "data",
+    "concern": "single_entity",
+    "template_id": "state",
+    "rule_id": "business.version_check",
+    "operation": "U",
+    "targets": [
+      "Product"
+    ],
+    "candidate_id": "c-7d76c2c4fcf6c776f51216912a2329b3e12a57e4e29af3b48d0bbc2f4eb769fc",
+    "decision_ids": [
+      "d-5d6d8d54634bd993d56b43567719ffec6ffaeff81878a2d239befc345eaf029f"
+    ],
+    "reason": "商品版本校验未通过",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "data.entity",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.state",
+    "response": "提示商品版本校验未通过",
+    "scenario_id": "s-7d76c2c4fcf6c776f51216912a2329b3e12a57e4e29af3b48d0bbc2f4eb769fc",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "商品版本校验未通过",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示商品版本校验未通过",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  },
+  {
+    "case_id": "UC-003",
+    "step_id": "RR-003-REQ",
+    "group": "internal",
+    "concern": "database",
+    "template_id": "database_failure",
+    "rule_id": "builtin.database_failure",
+    "event_id": "A_S4-database",
+    "candidate_id": "c-3ad9a49d5353eb93126a76e469eb3c9d3316802db8c369d28617f0c33d53a1e1",
+    "decision_ids": [
+      "d-9ec003969ad8a2bc826f284b57223e56ef1d612891cb0a51e92129f9034530ca"
+    ],
+    "reason": "更新商品时数据库操作执行失败",
+    "mount_step_id": "RR-003-REQ",
+    "slot": "receiver",
+    "branch": {
+      "fragment": "alt",
+      "position": "after",
+      "after_step_id": "RR-003-REQ",
+      "event_id": "A_S4-database"
+    },
+    "action": "stop",
+    "response_source": "template",
+    "source_id": "response.database_failure",
+    "response": "提示数据库操作失败，请稍后重试",
+    "scenario_id": "s-3ad9a49d5353eb93126a76e469eb3c9d3316802db8c369d28617f0c33d53a1e1",
+    "prefix": [
+      "RR-003-REQ"
+    ],
+    "scenario_format": "rr-path-v2",
+    "case_name": "更新商品",
+    "trigger": {
+      "condition": "更新商品时数据库操作执行失败",
+      "before_step_no": 2
+    },
+    "steps": [
+      {
+        "no": 1,
+        "kind": "rr",
+        "rr_kind": "request",
+        "rr_step_id": "RR-003-REQ",
+        "sender": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "receiver": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "text": "商家更新商品，提交字段为path.productId、body.name、body.price、body.productType",
+        "text_source": "rr",
+        "operations": [
+          {
+            "operation": "U",
+            "target": "Product.name"
+          },
+          {
+            "operation": "U",
+            "target": "Product.price"
+          },
+          {
+            "operation": "U",
+            "target": "Product.productType"
+          }
+        ],
+        "input_fields": [
+          "path.productId",
+          "body.name",
+          "body.price",
+          "body.productType"
+        ]
+      },
+      {
+        "no": 2,
+        "kind": "handling",
+        "sender": {
+          "id": "RR-SYSTEM",
+          "name": "MiniMallPlatform"
+        },
+        "receiver": {
+          "id": "RR-ACTOR-MERCHANT",
+          "name": "商家"
+        },
+        "text": "提示数据库操作失败，请稍后重试",
+        "text_source": "template"
+      }
+    ],
+    "outcomes": [
+      {
+        "result": "end"
+      }
+    ]
+  }
+]

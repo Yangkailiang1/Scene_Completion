@@ -32,11 +32,21 @@ def test_locked_mini_mall_baseline():
             assert engine.verify(source, root) == len(output["scenarios"])
 
 
-def test_v21_snapshot_retains_business_output():
+def test_v22_snapshot_retains_business_output():
     folder = ROOT / "datasets/mini-mall/baseline"
     current = folder / read(folder / "index.json")["default_run_id"]
     old = folder / "20261223T075949-b1b6cc33"
     assert current != old
     assert read(current / "manifest.json")["template_revision"] == digest(engine.revisions())
-    assert read(old / FILES[7])["scenarios"] == read(current / FILES[7])["scenarios"]
+    rows = read(current / FILES[7])
+    assert rows["scenario_format"] == "rr-path-v2"
+    legacy = [
+        {
+            k: v
+            for k, v in r.items()
+            if k not in {"scenario_format", "case_name", "steps", "trigger", "outcomes"}
+        }
+        for r in rows["scenarios"]
+    ]
+    assert read(old / FILES[7])["scenarios"] == legacy
     assert engine.verify(current / "input", current) == 33

@@ -76,6 +76,7 @@ export function CaseSsd({
 }) {
   const [scale, zoom] = useState(1),
     [text, toggle] = useState(false);
+  const scroll = useRef<HTMLDivElement>(null);
   const alt = useRef<HTMLDivElement>(null);
   const rows: Row[] = view.interactions;
   const lanes = [
@@ -86,7 +87,19 @@ export function CaseSsd({
   const handler = active?.steps.at(-1);
   const anchor = groups.find((g) => active && g.key === keyFor(active));
   useEffect(() => {
-    alt.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const panel = scroll.current,
+      el = alt.current;
+    if (!panel || !el) return;
+    const box = panel.getBoundingClientRect(),
+      target = el.getBoundingClientRect();
+    const margin = (panel.querySelector(".rr-head")?.clientHeight || 0) + 6;
+    if (target.top < box.top + margin)
+      panel.scrollTop += target.top - box.top - margin;
+    else if (target.bottom > box.bottom)
+      panel.scrollTop += Math.min(
+        target.bottom - box.bottom + 8,
+        target.top - box.top - margin,
+      );
   }, [active?.scenario_id]);
   function branch(cut: string | null) {
     if (!active || active.branch.after_step_id !== cut) return null;
@@ -129,6 +142,7 @@ export function CaseSsd({
           </button>
           <button
             onClick={() => {
+              scroll.current?.scrollTo?.({ top: 0, left: 0 });
               zoom(1);
               reset();
             }}
@@ -161,7 +175,7 @@ export function CaseSsd({
           </div>
         )}
       </div>
-      <div className="rr-scroll">
+      <div ref={scroll} className="rr-scroll">
         <div
           className="rr-board"
           style={

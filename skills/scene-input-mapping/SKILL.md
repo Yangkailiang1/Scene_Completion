@@ -19,3 +19,7 @@ description: 将客户已有 RR/SR、SSD、接口表、实体及业务规则映�
 ## 向工作台报告进度
 
 运行目录和输入文件会自动发现。可按 docs/frontend-spec.md §3.1 的结构，原子更新 datasets 下项目目录的 agent_status.json，放在 input 之外。状态只包含可公开给核验者的任务、阶段、进度、时间和简短说明，勿传入原始文档、密钥或内部对话。完成后写 done，失败时写 failed 并指出待修复的文件。评测阶段另用 scene-evaluation。
+
+## V2.2
+
+V2.2 的新字段全部在 07 派生。保持输入契约不变，核对用例名、参与者名称和角色、实体名称及 RR 步骤正文。原文确有步骤标签时在 /steps/{i} 的 source_refs 写 step_label。不要从序号猜标签。
