@@ -7,6 +7,7 @@ from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO, StringIO
 
+from scene_completion.common.paths import io_path
 from workbench.storage import ensure, safe, stamp
 
 
@@ -17,7 +18,7 @@ def unique(pairs):
 
 
 def load(path):
-    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+    return json.loads(io_path(path).read_bytes(), object_pairs_hook=unique)
 
 
 def pointer(x, ptr):
@@ -34,7 +35,7 @@ def pointer(x, ptr):
 
 @lru_cache(maxsize=48)
 def content(path, version, expected):
-    raw = path.read_bytes()
+    raw = io_path(path).read_bytes()
     ensure(sha256(raw).hexdigest() == expected, f"来源摘要失效 {path.name}")
     return raw
 

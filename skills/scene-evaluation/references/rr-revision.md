@@ -56,9 +56,9 @@ python -m rr_revision prepare --project "$PROJECT" --run "$RUN" --batch "$BATCH"
 
 若采用已发布评审，将 --batch 和批次名换为 `--eval-id "$REV"`。两个来源只能选一个。已发布评审从冻结的评审单位和 G_E 边读取，不需要原批次重新归并。工作批次不要求发布计分。
 
-核对命令打印目录的 manifest.json、suggestions.jsonl、changes.jsonl、changes.diff 及 review、accepted 下的原文副本。按原文件相对路径交付。核实未采纳时 accepted 与原件逐字节一致。告知业务人员项目、运行、修订版本、建议和待核对数量。不要传出材料或自动采纳。
+核对命令打印目录的 manifest.json、suggestions.jsonl、changes.jsonl、changes.diff 及 review、accepted 下的原文副本。用 manifest.json 的 source_paths 把交付文件名对应回原文相对路径，兼容没有此字段的旧版。核实未采纳时 accepted 与原件逐字节一致。告知业务人员项目、运行、修订版本、建议和待核对数量。不要传出材料或自动采纳。
 
-相同输入可重复执行。版本冲突时重新读取最新建议。若决定保存后导出中断，可在工作台重试或执行以下命令，VERSION 为修订版目录名。
+相同输入可重复执行。版本冲突时重新读取最新建议。若决定保存后导出中断，可在工作台重试或执行以下命令，VERSION 优先取 manifest.json 或 bundle.json 的完整 version，也可用实际修订目录名，不能自行截断。
 
 ```sh
 python -m rr_revision export --project "$PROJECT" --run "$RUN" --version "$VERSION"

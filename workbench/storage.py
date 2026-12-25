@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import RLock
 
 from scene_completion.common.io import load_rows
+from scene_completion.common.paths import io_path, is_link
 
 LOCK = RLock()
 
@@ -37,12 +38,12 @@ def safe(root, *parts):
     p = Path(root)
     for name in parts:
         p = p / segment(name)
-        ensure(not p.is_symlink(), "不允许符号链接")
+        ensure(not is_link(p), "不允许符号链接")
     return p
 
 
 def stamp(p):
-    st = p.stat()
+    st = io_path(p).stat()
     return st.st_mtime_ns, st.st_size, st.st_ino
 
 
@@ -52,6 +53,6 @@ def cached(path, version):
 
 
 def get(path, default=None):
-    if not path.exists():
+    if not io_path(path).exists():
         return default
     return cached(path, stamp(path))

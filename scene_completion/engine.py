@@ -7,9 +7,10 @@ from uuid import uuid4
 from .common.checks import check
 from .common.io import FILES, META, ROOT, digest, index, load_rows, read, require, validate, write
 from .common.model import inspect
+from .common.paths import children, io_path, walk
 
 PACKAGE = ROOT / "scene_completion"
-STEPS = {n: next((PACKAGE / "steps").glob(f"{n:02}_*")) for n in range(1, 8)}
+STEPS = {n: next(children(PACKAGE / "steps", f"{n:02}_*")) for n in range(1, 8)}
 RECOVERABLE = (ValueError, KeyError, IndexError, TypeError, OSError)
 
 
@@ -30,7 +31,11 @@ def blocking_decision(row, project):
 def revisions():
     versions = {i: {} for i in STEPS}
     for directory in (PACKAGE, ROOT / "contracts"):
-        for path in sorted(directory.rglob("*.py" if directory == PACKAGE else "*.schema.json")):
+        for path in sorted(
+            p
+            for p in walk(directory)
+            if p.name.endswith(".py" if directory == PACKAGE else ".schema.json")
+        ):
             rel = path.relative_to(ROOT).as_posix()
             stage = 1
             if "/steps/" in rel:
@@ -43,7 +48,7 @@ def revisions():
                 stage = 2
             elif directory != PACKAGE and path.name[:2].isdigit():
                 stage = int(path.name[:2])
-            versions[stage][rel] = path.read_text(encoding="utf-8")
+            versions[stage][rel] = io_path(path).read_text(encoding="utf-8")
     return [digest(versions[i]) for i in STEPS]
 
 
@@ -53,9 +58,8 @@ def shard_filters(scope):
 
 
 def snapshots(root, project_id, scope):
-    if not root.exists():
-        return
-    for path in sorted(root.glob("*/manifest.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True):
+    paths = (d / "manifest.json" for d in children(root) if io_path(d / "manifest.json").is_file())
+    for path in sorted(paths, key=lambda p: io_path(p).stat().st_mtime_ns, reverse=True):
         try:
             m = read(path)
             validate("manifest", m)

@@ -2,20 +2,24 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 
 def main():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from scene_completion.common.paths import io_path, is_link, walk
+
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source", type=Path)
     root = p.parse_args().source
-    if not root.is_dir():
+    if not io_path(root).is_dir():
         p.error("找不到材料目录")
     candidates = []
     excluded = 0
-    for path in sorted(root.rglob("*")):
+    for path in sorted(walk(root)):
         rel = path.relative_to(root)
-        if not path.is_file() or path.is_symlink() or any(s.startswith(".") for s in rel.parts):
+        if is_link(path) or not io_path(path).is_file() or any(s.startswith(".") for s in rel.parts):
             continue
         if path.suffix.lower() not in (
             ".json",

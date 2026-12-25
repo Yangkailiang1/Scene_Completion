@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from scene_completion.common.io import ROOT, encode, write
+from scene_completion.common.paths import resolved
 
 from .diff import compare
 from .discovery import Catalog
@@ -27,7 +28,7 @@ def main(argv=None, root=ROOT):
         else:
             data = (stats if a.command == "stats" else review_digest)(Book(db, s))
         if a.out:
-            out = a.out.resolve()
+            out = resolved(a.out)
             ensure(
                 out.suffix == ".json"
                 and (not out.is_relative_to(root) or out.is_relative_to(root / "exports")),

@@ -1,16 +1,17 @@
 """Immutable proposal sets, independent business decisions and reproducible releases."""
 
+import os
 from collections import Counter, defaultdict
 from difflib import unified_diff
 from hashlib import sha256
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from scene_completion.common.io import digest, write
+from scene_completion.common.paths import io_path, staged_directory, walk
 from workbench.discovery import dirs
 from workbench.storage import LOCK, ensure, get, now, safe, stamp
 
 from .markdown import context, documents, relative, render, sentence
+from .paths import bundle_at, document_names, short_dir
 
 
 class Editions:
@@ -24,10 +25,9 @@ class Editions:
 
     def read(self, version):
         ensure(not self.s.locked and not self.s.stale, "当前运行只读或正在更新", 409)
-        bundle = get(safe(self.path, version, "bundle.json"))
-        ensure(bundle, "无此修订版", 404)
+        stored_id, bundle = bundle_at(short_dir(self.path, version, "version"))
         ensure(
-            version == digest(bundle)
+            version == stored_id
             and bundle["g_revision"] == digest(self.s.output)
             and bundle["project_id"] == self.s.project
             and bundle["run_id"] == self.s.id,
@@ -35,6 +35,13 @@ class Editions:
             409,
         )
         return bundle
+
+    def resolve_version(self, value):
+        if len(value) == 64:
+            return value
+        # Only accept the actual directory label, never a partial hash search.
+        ensure(8 <= len(value) < 64 and len(value) % 2 == 0, "修订标识无效", 404)
+        return bundle_at(safe(self.path, value))[0]
 
     def docs(self, bundle):
         return documents(self.db.folders[self.s.project], bundle["files"])
@@ -71,11 +78,12 @@ class Editions:
                     return versions_now[0], self.export(versions_now[0])
                 bundle = bundle | dict(previous=versions_now[0])
             version = digest(bundle)
-            path = safe(self.path, version, "bundle.json")
-            if not path.exists():
+            folder = short_dir(self.path, version, "version")
+            if not io_path(folder).exists():
                 self.docs(bundle)
                 write(safe(self.history, version + ".json"), self.inherit(bundle))
-                write(path, bundle)
+                with staged_directory(folder) as stage:
+                    write(stage / "bundle.json", dict(bundle, version=version))
             return version, self.export(version)
 
     def rows(self, version, bundle):
@@ -167,7 +175,7 @@ class Editions:
     def release(self, version):
         self.read(version)
         release = digest(self.ledger(version))
-        path = safe(self.path, version, "releases", release)
+        path = short_dir(short_dir(self.path, version, "version"), release, "release")
         m = get(safe(path, "manifest.json"))
         ensure(
             m and m["release"] == release and m["version"] == version, "当前决定尚未导出，请重试", 409
@@ -179,10 +187,21 @@ class Editions:
             bundle = self.read(version)
             docs = self.docs(bundle)
             release = digest(self.ledger(version))
-            dest = safe(self.path, version, "releases", release)
-            if dest.exists():
+            folder = short_dir(self.path, version, "version")
+            dest = short_dir(folder, release, "release")
+            if io_path(dest).exists():
                 self.release(version)
                 return release
+            if folder.name == version:
+                # A legacy WinError 206 may have left a valid bundle and no release.
+                # Retry under short IDs without changing the original or its chronology.
+                compact = short_dir(self.path, version, "version", include_legacy=False)
+                modified = stamp(folder / "bundle.json")[0]
+                with staged_directory(compact) as stage:
+                    copy = stage / "bundle.json"
+                    write(copy, dict(bundle, version=version))
+                    os.utime(io_path(copy), ns=(modified, modified))
+                dest = short_dir(compact, release, "release")
             rows = self.rows(version, bundle)
             groups = defaultdict(list)
             changes = []
@@ -197,9 +216,8 @@ class Editions:
                         location=bundle["locations"].get(r["case_id"]),
                     )
                 )
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(dir=dest.parent, prefix=".writing-") as tmp:
-                stage = Path(tmp) / "payload"
+            names = document_names(dest, docs)
+            with staged_directory(dest) as stage:
                 diff = []
                 for path, text in docs.items():
                     sections = [
@@ -209,25 +227,25 @@ class Editions:
                     ]
                     for kind in ("review", "accepted"):
                         rendered = render(text, sections, kind == "review")
-                        target = safe(stage, kind, *relative(path))
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_bytes(rendered.encode())
+                        target = safe(stage, kind, *relative(names[path]))
+                        io_path(target.parent).mkdir(parents=True, exist_ok=True)
+                        io_path(target).write_bytes(rendered.encode())
                         if kind == "accepted":
                             diff.extend(
                                 unified_diff(
                                     text.splitlines(True),
                                     rendered.splitlines(True),
                                     path,
-                                    kind + "/" + path,
+                                    kind + "/" + names[path],
                                 )
                             )
                 write(stage / "changes.jsonl", changes)
                 write(stage / "suggestions.jsonl", bundle["items"])
-                (stage / "changes.diff").write_bytes("".join(diff).encode())
+                io_path(stage / "changes.diff").write_bytes("".join(diff).encode())
                 sums = {
-                    f.relative_to(stage).as_posix(): sha256(f.read_bytes()).hexdigest()
-                    for f in sorted(stage.rglob("*"))
-                    if f.is_file()
+                    f.relative_to(stage).as_posix(): sha256(io_path(f).read_bytes()).hexdigest()
+                    for f in sorted(walk(stage))
+                    if io_path(f).is_file()
                 }
                 write(
                     stage / "manifest.json",
@@ -236,14 +254,15 @@ class Editions:
                         release=release,
                         created_at=now(),
                         sha256=sums,
+                        source_paths={name: path for path, name in names.items()},
                         **{k: v for k, v in bundle.items() if k not in ("items", "locations")},
                     ),
                 )
                 self.docs(bundle)
-                stage.rename(dest)
             return release
 
 
 def versions(path):
     paths = [safe(p, "bundle.json") for p in dirs(path)]
-    return [p.parent.name for p in sorted((p for p in paths if p.is_file()), key=stamp, reverse=True)]
+    ordered = sorted((p for p in paths if io_path(p).is_file()), key=stamp, reverse=True)
+    return list(dict.fromkeys(bundle_at(p.parent)[0] for p in ordered))

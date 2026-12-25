@@ -6,7 +6,7 @@ import {
   fireEvent,
   waitFor,
 } from "@testing-library/react";
-import { Editor } from "./Revisions";
+import { Editor, Files } from "./Revisions";
 import { TimeDetail, clock, duration } from "./Timing";
 afterEach(() => {
   cleanup();
@@ -72,4 +72,20 @@ it("耗时区分未采集、中断与历史实跑", () => {
     />,
   );
   expect(screen.getByText(/不计入本轮/)).toBeTruthy();
+});
+
+it("下载链接使用磁盘短名，页面仍显示原文路径并兼容旧文档", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      release: "abcd",
+      sha256: { "accepted/def123.md": "x", "review/source/0.md": "y" },
+      source_paths: { "def123.md": "source/深层目录/原文.md" },
+    }),
+  );
+  render(<Files path="/r" info={{ counts: {} }} />);
+  const link = await screen.findByText("采纳稿 · source/深层目录/原文.md");
+  expect(link.getAttribute("href")).toBe(
+    "/r/exports?release=abcd&file=accepted%2Fdef123.md",
+  );
+  expect(screen.getByText("审阅稿 · source/0.md")).toBeTruthy();
 });

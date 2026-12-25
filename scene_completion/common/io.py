@@ -3,13 +3,14 @@
 import hashlib
 import json
 import os
-import tempfile
 from functools import cache
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-ROOT = Path(__file__).resolve().parents[2]
+from .paths import io_path, resolved, temporary
+
+ROOT = resolved(Path(__file__)).parents[2]
 FILES = [
     "",
     "01_interactions.jsonl",
@@ -58,16 +59,16 @@ def candidate_id(project_id, r):
 
 def read(path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(io_path(path).read_text(encoding="utf-8"))
     except ValueError as e:
         raise ValueError(f"{path}: {e}") from e
 
 
 def write(path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
-        name = Path(tmp.name)
-        try:
+    name = temporary(path.parent)
+    fd = os.open(io_path(name), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmp:
             if path.suffix == ".jsonl":
                 for row in obj:
                     tmp.write(encode(row) + "\n")
@@ -76,15 +77,15 @@ def write(path, obj):
                 tmp.write("\n")
             tmp.flush()
             os.fsync(tmp.fileno())
-        except BaseException:
-            name.unlink(missing_ok=True)
-            raise
-    os.replace(name, path)
+        os.replace(io_path(name), io_path(path))
+    except BaseException:
+        io_path(name).unlink(missing_ok=True)
+        raise
 
 
 def load_rows(path):
     if path.suffix == ".jsonl":
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        return [json.loads(line) for line in io_path(path).read_text(encoding="utf-8").splitlines()]
     return read(path)
 
 

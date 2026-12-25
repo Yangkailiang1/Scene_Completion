@@ -9,6 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from observability.summary import timing
 from scene_completion.common.io import ROOT, digest, encode
+from scene_completion.common.paths import io_path
 
 from .diff import compare, metadata
 from .discovery import Catalog
@@ -217,6 +218,6 @@ def create_app(root=ROOT):
 
     register(app, R, current)
     dist = root / "frontend/dist"
-    if dist.is_dir():
-        app.mount("/", StaticFiles(directory=dist, html=True))
+    if io_path(dist).is_dir():
+        app.mount("/", StaticFiles(directory=io_path(dist), html=True))
     return app

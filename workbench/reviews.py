@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from scene_completion.common.io import write
+from scene_completion.common.paths import children, io_path
 
 from .diff import VERSION, content_digest
 from .storage import LOCK, Error, ensure, get, now, safe
@@ -45,7 +46,7 @@ class Book:
         """Newest first, bounded by the oldest possible review source."""
         ids = self.db.ids(self.s.project)
         older = ids[ids.index(self.s.id) + 1 :]
-        while older and not safe(self.path.parent, older[-1]).is_dir():
+        while older and not io_path(safe(self.path.parent, older[-1])).is_dir():
             older.pop()
         for rid in older:
             try:
@@ -81,7 +82,7 @@ class Book:
             prior = Book(self.db, old)
             frozen = get(safe(prior.path, "inheritance.json"))
             saved_items = frozen["items"] if frozen and frozen["digest_version"] == VERSION else {}
-            has_records = prior.path.is_dir()
+            has_records = io_path(prior.path).is_dir()
             for sid in list(eligible):
                 if sid not in old.by_id or content_digest(old.by_id[sid]) != eligible[sid]:
                     del eligible[sid]
@@ -135,7 +136,7 @@ class Book:
         if self.s.locked:
             return []
         folder = safe(self.path, "missing")
-        return [get(safe(folder, p.name)) for p in sorted(folder.glob("*.json"))]
+        return [get(safe(folder, p.name)) for p in sorted(children(folder, "*.json"))]
 
     def issues(self):
         return [

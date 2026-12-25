@@ -64,6 +64,8 @@ python -m frontend.smoke
 
 由 Agent 按[原文定位说明](../skills/scene-evaluation/references/rr-revision.md)准备建议集。进入「原文修订」，选择用例，在中栏查看新增位置，右栏微调文案后接受，或拒绝、恢复待定。可从场景详情直接定位。通过、存疑、误报依旧只影响算法核验。待核对项需补齐来源或澄清业务规则，不能强制接受。历史版本只读。
 
-点击「下载本版文档」获取带标记的审阅稿、仅含接受项的采纳稿和差异。决定在 `reviews/<project>/<run>/rr/`，对应版本的文档在 `exports/<project>/<run>/rr/<version>/releases/<release>/`。导出失败时保留决定，重试成功后再下载。备份应同时保留源文件、评审批次、运行、决定和交付目录。
+点击「下载本版文档」获取带标记的审阅稿、仅含接受项的采纳稿和差异。决定在 `reviews/<project>/<run>/rr/`，对应版本的文档在 `exports/<project>/<run>/rr/<短版本>/<短发布号>/`。导出失败时保留决定，重试成功后再下载。备份应同时保留源文件、评审批次、运行、决定和交付目录。
+
+Windows 下直接打开命令输出目录里的 review 或 accepted。两个短目录默认各用 8 位摘要，碰撞时延长。过深的原文会使用短文件名，请按 manifest.json 的 source_paths 查原文相对路径。工作台显示原文名，下载使用短名。历史长目录仍可读取。旧版因 WinError 206 只写出 bundle.json 时，用原来的完整版本号重试导出即可。若仓库所在目录本身就接近资源管理器的路径上限，可以在工作台直接下载到较短的本地目录。
 
 API 沿用运行前缀 `/api/v1/projects/{project}/runs/{run}`。GET /timing 提供本轮和各用例计时。GET /rr-revisions 返回版本列表与最新统计。以 /rr-revisions/{version} 为前缀，GET /cases/{case_id} 读取原文、证据和决定，PUT /suggestions/{id} 提交 status、revision、suggestion_digest 及可选 edited_text 和 note，冲突返回 409。GET /exports 获取当前发布清单，附加 release 和 file 查询参数下载指定文件。POST /exports 用于重试。接口只监听本机，不向公网暴露。

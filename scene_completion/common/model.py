@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 
 from .io import digest, index, read, require, validate
+from .paths import children, io_path
 
 
 def check_fields(fields):
@@ -157,7 +158,7 @@ class Context:
 
 def inspect(folder):
     project = Project(read(folder / "project.json"))
-    unexpected = {f.stem for f in (folder / "cases").glob("*.json")} - set(project.order)
+    unexpected = {f.stem for f in children(folder / "cases", "*.json")} - set(project.order)
     require(not unexpected, f"清单外用例 {sorted(unexpected)}")
     contexts = {}
     errors = {}
@@ -165,7 +166,7 @@ def inspect(folder):
     first_open = True
     for cid in project.order:
         file = folder / "cases" / f"{cid}.json"
-        if not file.is_file():
+        if not io_path(file).is_file():
             first_open = False
             continue
         try:

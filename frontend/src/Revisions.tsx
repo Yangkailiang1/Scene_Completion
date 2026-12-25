@@ -42,7 +42,7 @@ function Summary({ counts }: { counts: Row }) {
   );
 }
 
-function Files({ path, info }: { path: string; info: Row }) {
+export function Files({ path, info }: { path: string; info: Row }) {
   const [tick, refresh] = useState(0);
   const q = useRead(path + "/exports", tick);
   const [error, warn] = useState("");
@@ -81,6 +81,11 @@ function Files({ path, info }: { path: string; info: Row }) {
             }
           >
             {f
+              .replace(
+                /^(accepted|review)\/(.+)$/,
+                (_, kind, name) =>
+                  kind + "/" + (m.source_paths?.[name] ?? name),
+              )
               .replace(/^accepted\//, "采纳稿 · ")
               .replace(/^review\//, "审阅稿 · ")
               .replace(/^changes.jsonl$/, "决定与文案清单")

@@ -2,12 +2,11 @@
 
 import argparse
 import sys
-import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
 
 from observability.offline import phase
 from scene_completion.common.io import ROOT, digest, encode, load_rows, read, require, write
+from scene_completion.common.paths import io_path, staged_directory
 from workbench.discovery import Catalog, files
 from workbench.storage import safe, segment
 
@@ -21,7 +20,7 @@ def prepare(root, pid, ref, batch):
     s = Catalog(root).snapshot(pid, ref)
     frozen = freeze(s)
     locked = safe(folder, "frozen.json")
-    if locked.exists():
+    if io_path(locked).exists():
         require(read(locked) == frozen, "该批次已冻结其他运行，请设置新的 batch")
     else:
         write(locked, frozen)
@@ -31,7 +30,7 @@ def prepare(root, pid, ref, batch):
         ("matches.jsonl", []),
         ("completion.json", dict(e_complete=False, gt_complete=False, alignment_complete=False)),
     ]:
-        if not safe(folder, k).exists():
+        if not io_path(safe(folder, k)).exists():
             write(folder / k, v)
     return folder
 
@@ -47,7 +46,7 @@ def evaluate(root, pid, batch, command, eval_id=None, *, pack_id=None, reuse=Non
     config = read(safe(folder, "completion.json"))
     e, raw = (load_rows(safe(folder, k + ".jsonl")) for k in ("e", "matches"))
     gt_path = safe(folder, "gt.jsonl")
-    gt = load_rows(gt_path) if gt_path.exists() or config["gt_complete"] else []
+    gt = load_rows(gt_path) if io_path(gt_path).exists() or config["gt_complete"] else []
     units, pending = prepare_units(frozen, e, gt, config)
     if command == "candidates":
         return dict(units=units, pairs=list(candidates(units)))
@@ -61,13 +60,14 @@ def evaluate(root, pid, batch, command, eval_id=None, *, pack_id=None, reuse=Non
         return result
     require(eval_id and not eval_id.startswith((".", "tmp-")), "发布请指定 --eval-id")
     dest = safe(root, "evaluation", "results", pid, current.id, eval_id)
-    require(not dest.exists(), "评审版本已存在，禁止覆盖")
+    require(not io_path(dest).exists(), "评审版本已存在，禁止覆盖")
     if config.get("parent_eval_id"):
-        require(safe(dest.parent, config["parent_eval_id"], "manifest.json").is_file(), "父评审不存在")
-    dest.parent.mkdir(parents=True, exist_ok=True)
+        require(
+            io_path(safe(dest.parent, config["parent_eval_id"], "manifest.json")).is_file(),
+            "父评审不存在",
+        )
     # Publish a complete immutable directory, never individual files in a live revision.
-    with tempfile.TemporaryDirectory(prefix=".staging-", dir=dest.parent) as tmp:
-        stage = Path(tmp) / "payload"
+    with staged_directory(dest) as stage:
         for filename, data in [
             ("g_units.jsonl", list(units["G"].values())),
             ("e.jsonl", list(units["E"].values())),
@@ -94,7 +94,6 @@ def evaluate(root, pid, batch, command, eval_id=None, *, pack_id=None, reuse=Non
             sha256=files(stage),
         )
         write(stage / "manifest.json", manifest)
-        stage.rename(dest)
     return result | dict(eval_id=eval_id)
 
 

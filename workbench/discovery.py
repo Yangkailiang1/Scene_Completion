@@ -6,6 +6,7 @@ from hashlib import sha256
 
 from scene_completion.common.io import ROOT, digest, validate
 from scene_completion.common.model import inspect
+from scene_completion.common.paths import children, io_path, is_link, resolved, walk
 
 from .snapshots import load
 from .storage import Error, ensure, get, safe, segment, stamp
@@ -17,24 +18,24 @@ def dirs(p):
     return (
         sorted(
             d
-            for d in p.iterdir()
-            if not d.is_symlink() and d.is_dir() and not d.name.startswith((".", "tmp-"))
+            for d in children(p)
+            if not is_link(d) and io_path(d).is_dir() and not d.name.startswith((".", "tmp-"))
         )
-        if p.is_dir()
+        if io_path(p).is_dir()
         else []
     )
 
 
 @lru_cache(maxsize=4096)
 def checksum(path, stat):
-    return sha256(path.read_bytes()).hexdigest()
+    return sha256(io_path(path).read_bytes()).hexdigest()
 
 
 def files(path):
     result = {}
-    for f in path.rglob("*"):
-        ensure(not f.is_symlink(), "快照存在符号链接")
-        if f.is_file() and f.suffix in (".json", ".jsonl"):
+    for f in walk(path):
+        ensure(not is_link(f), "快照存在符号链接")
+        if io_path(f).is_file() and f.suffix in (".json", ".jsonl"):
             result[f.relative_to(path).as_posix()] = checksum(f, stamp(f))
     return result
 
@@ -60,7 +61,7 @@ def heartbeat(folder, pid, ids):
 
 class Catalog:
     def __init__(self, root=ROOT):
-        self.root = root.resolve()
+        self.root = resolved(root)
         self.cache = {}
         self.refresh()
 
@@ -92,7 +93,7 @@ class Catalog:
             for path in paths:
                 try:
                     f = safe(path, "manifest.json")
-                    if not f.is_file():
+                    if not io_path(f).is_file():
                         continue
                     m = get(f)
                     validate("manifest", m)
@@ -147,7 +148,7 @@ class Catalog:
         ensure(key in self.paths, "运行不存在", 404)
         inp = safe(self.folders[pid], "input") if pid in self.folders else None
         archived = safe(self.root, "provenance_snapshots", pid, ref, "input")
-        if archived.is_dir():
+        if io_path(archived).is_dir():
             inp = archived
         s = load(self.paths[key], ref, inp, self.cache.get(key))
         ensure(s.project == pid and s.id == ref, "项目归属已变", 409)
@@ -231,9 +232,9 @@ class Catalog:
             result["warnings"].append("Agent 自报无效")
         try:
             path = safe(folder, "input")
-            if not safe(path, "project.json").is_file():
+            if not io_path(safe(path, "project.json")).is_file():
                 return result
-            ensure(not any(x.is_symlink() for x in safe(path, "cases").glob("*.json")), "用例链接无效")
+            ensure(not any(is_link(x) for x in children(safe(path, "cases"), "*.json")), "用例链接无效")
             project, ctx, errors, revs = inspect(path)
             result.update(
                 ready=list(ctx),

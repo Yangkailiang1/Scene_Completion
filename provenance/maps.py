@@ -3,12 +3,11 @@
 import json
 from collections import Counter
 from functools import lru_cache
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from jsonschema import Draft202012Validator
 
 from scene_completion.common.io import ROOT, digest, read, write
+from scene_completion.common.paths import children, io_path, staged_directory
 from workbench.storage import ensure, safe
 
 from .sources import excerpt, load, original, pointer, unique
@@ -88,14 +87,16 @@ def inspect_maps(folder, project_id, dest=None, manifest=None):
     missing = []
     names = ["project.json"] + ["cases/" + cid + ".json" for cid in project["case_order"]]
     paths = safe(folder, "provenance", "cases")
-    ensure(not {p.stem for p in paths.glob("*.json")} - set(project["case_order"]), "清单外用例定位表")
+    ensure(
+        not {p.stem for p in children(paths, "*.json")} - set(project["case_order"]), "清单外用例定位表"
+    )
     for name in names:
         if manifest and name not in revisions:
             continue
         try:
             parts = name.split("/")
             path = safe(folder, "input", *parts)
-            if not path.exists() and not manifest:
+            if not io_path(path).exists() and not manifest:
                 missing.append(name)
                 counts["missing"] += 1
                 continue
@@ -109,7 +110,7 @@ def inspect_maps(folder, project_id, dest=None, manifest=None):
             if dest:
                 write(safe(dest, "input", *parts), data)
             mp = safe(folder, "provenance", *parts)
-            m = load(mp) if mp.exists() else None
+            m = load(mp) if io_path(mp).exists() else None
             if m is not None:
                 check(folder, name, data, m)
                 versions[name] = digest(m)
@@ -117,9 +118,9 @@ def inspect_maps(folder, project_id, dest=None, manifest=None):
                     write(safe(dest, "provenance", *parts), m)
                     for doc in m["documents"].values():
                         f = safe(dest, *doc["path"].split("/"))
-                        if not f.exists():
-                            f.parent.mkdir(parents=True, exist_ok=True)
-                            f.write_bytes(original(folder, doc))
+                        if not io_path(f).exists():
+                            io_path(f.parent).mkdir(parents=True, exist_ok=True)
+                            io_path(f).write_bytes(original(folder, doc))
                         original(dest, doc)
             links = m["links"] if m is not None else {}
             for ptr in sorted(set(expected(data)) | set(links)):
@@ -143,16 +144,13 @@ def inspect_maps(folder, project_id, dest=None, manifest=None):
 
 def archive(root, folder, manifest):
     pid, rid = manifest["project_id"], manifest["run_id"]
-    if not safe(folder, "provenance").is_dir():
+    if not io_path(safe(folder, "provenance")).is_dir():
         return {"state": "absent"}
     dest = safe(root, "provenance_snapshots", pid, rid)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=dest.parent) as tmp:
-        stage = Path(tmp) / "archive"
+    with staged_directory(dest) as stage:
         report = inspect_maps(folder, pid, stage, manifest)
         ensure(not report["errors"], str(report["errors"]))
         report.update(run_id=rid, input_revision=manifest["input_revision"])
         write(stage / "index.json", report)
-        ensure(not dest.exists(), "运行追溯已归档")
-        stage.rename(dest)
+        ensure(not io_path(dest).exists(), "运行追溯已归档")
     return dict(state="archived", counts=report["counts"])

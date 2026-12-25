@@ -3,6 +3,7 @@
 import re
 from hashlib import sha256
 
+from scene_completion.common.paths import io_path
 from workbench.storage import ensure, safe
 
 EXCEPTIONS = {"已有异常分支", "异常分支", "异常场景", "异常流", "异常流程", "补充异常分支"}
@@ -26,8 +27,8 @@ def documents(base, hashes):
     result = {}
     for path, expected in hashes.items():
         f = safe(base, *relative(path))
-        ensure(f.is_file(), f"找不到原文 {path}", 409)
-        data = f.read_bytes()
+        ensure(io_path(f).is_file(), f"找不到原文 {path}", 409)
+        data = io_path(f).read_bytes()
         ensure(sha256(data).hexdigest() == expected, f"原文已变化，请重新定位 {path}", 409)
         result[path] = data.decode("utf-8")
     return result

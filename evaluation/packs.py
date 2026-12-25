@@ -2,10 +2,9 @@
 
 from collections import defaultdict
 from contextlib import contextmanager
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from scene_completion.common.io import digest, encode, load_rows, read, require, write
+from scene_completion.common.paths import children, io_path, staged_directory
 from workbench.storage import safe, segment
 
 from .alignment import align, candidates, check, prepare_units
@@ -123,31 +122,29 @@ class Plan:
         require(read(safe(path, "manifest.json")) == self.manifest, "评审包已过期或清单失效，请另建批次")
         require(read(safe(path, "units.json")) == self.payload, "单位内容失效")
         expected = {v["path"] for v in self.manifest["packs"].values()}
-        actual = {p.relative_to(path).as_posix() for p in safe(path, "cases").glob("*.json")}
-        if safe(path, "cross_case.json").exists():
+        actual = {p.relative_to(path).as_posix() for p in children(safe(path, "cases"), "*.json")}
+        if io_path(safe(path, "cross_case.json")).exists():
             actual.add("cross_case.json")
         require(actual == expected, "分包遗漏或多余")
         for pid, item in self.manifest["packs"].items():
             require(read(safe(path, *item["path"].split("/"))) == self.parts[pid], "候选分包已变化")
         require(
-            all(p.stem in self.parts for p in safe(path, "decisions").glob("*.jsonl")),
+            all(p.stem in self.parts for p in children(safe(path, "decisions"), "*.jsonl")),
             "存在未知包的决定",
         )
 
     def publish(self, folder):
         dest = safe(folder, "packs")
-        if not dest.exists():
-            with TemporaryDirectory(dir=folder) as tmp:
-                path = Path(tmp) / "packs"
-                (path / "cases").mkdir(parents=True)
+        if not io_path(dest).exists():
+            with staged_directory(dest) as path:
+                io_path(path / "cases").mkdir(parents=True)
                 # The entire private staging directory is committed with one rename.
-                (path / "units.json").write_bytes(encode(self.payload).encode())
+                io_path(path / "units.json").write_bytes(encode(self.payload).encode())
                 for pid, item in self.manifest["packs"].items():
                     target = safe(path, *item["path"].split("/"))
-                    target.write_bytes(encode(self.parts[pid]).encode())
-                (path / "manifest.json").write_bytes(encode(self.manifest).encode())
-                (path / "decisions").mkdir()
-                path.rename(dest)
+                    io_path(target).write_bytes(encode(self.parts[pid]).encode())
+                io_path(path / "manifest.json").write_bytes(encode(self.manifest).encode())
+                io_path(path / "decisions").mkdir()
         self.ensure_files(folder)
 
     def accepted(self, raw):
@@ -163,7 +160,7 @@ class Plan:
             if selected and selected != pid:
                 continue
             path = safe(folder, "packs", "decisions", pid + ".jsonl")
-            if not path.exists():
+            if not io_path(path).exists():
                 continue
             found = True
             valid = set(map(tuple, part["pairs"]))
@@ -198,13 +195,13 @@ def load_plan(folder, frozen):
     config = read(safe(folder, "completion.json"))
     e = load_rows(safe(folder, "e.jsonl"))
     gt_path = safe(folder, "gt.jsonl")
-    gt = load_rows(gt_path) if gt_path.exists() or config["gt_complete"] else []
+    gt = load_rows(gt_path) if io_path(gt_path).exists() or config["gt_complete"] else []
     units, _ = prepare_units(frozen, e, gt, config)
     return Plan(frozen, units, config, [e, gt])
 
 
 def verify_folder(folder, frozen, raw, *, strict=True):
-    if not safe(folder, "packs").exists():
+    if not io_path(safe(folder, "packs")).exists():
         return
     plan = load_plan(folder, frozen)
     plan.ensure_files(folder)
@@ -221,7 +218,7 @@ def locked(folder):
     # An OS lock is released even if a mapping agent crashes mid-merge.
     import os
 
-    with safe(folder, ".merge.lock").open("a+b") as f:
+    with io_path(safe(folder, ".merge.lock")).open("a+b") as f:
         if os.name == "nt":
             import msvcrt
 

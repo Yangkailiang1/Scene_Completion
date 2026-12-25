@@ -4,10 +4,13 @@ import re
 from hashlib import sha256
 
 from scene_completion.common.io import digest, read, require, write
+from scene_completion.common.paths import io_path
 
 
 def document(root, kind, path):
-    return dict(kind=kind, path="source/" + path, sha256=sha256((root / path).read_bytes()).hexdigest())
+    return dict(
+        kind=kind, path="source/" + path, sha256=sha256(io_path(root / path).read_bytes()).hexdigest()
+    )
 
 
 def loc(line, doc="rr", **kw):
@@ -26,8 +29,8 @@ def via(doc, path):
 
 
 def save(root, out, project, cases):
-    rr = (root / "系统需求_spec.md").read_text().splitlines()
-    sr = (root / "功能设计_spec.md").read_text().splitlines()
+    rr = io_path(root / "系统需求_spec.md").read_text(encoding="utf-8").splitlines()
+    sr = io_path(root / "功能设计_spec.md").read_text(encoding="utf-8").splitlines()
     docs = dict(
         rr=document(root, "rr", "系统需求_spec.md"), design=document(root, "sr", "功能设计_spec.md")
     )
@@ -42,7 +45,7 @@ def save(root, out, project, cases):
             links=links,
         )
         path = out.parent / "provenance" / name
-        if not path.exists() or read(path) != obj:
+        if not io_path(path).exists() or read(path) != obj:
             write(path, obj)
 
     def single(rows, prefix):

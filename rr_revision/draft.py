@@ -3,6 +3,7 @@
 from provenance.lookup import Sources
 from provenance.maps import archive
 from scene_completion.common.io import digest, read, write
+from scene_completion.common.paths import io_path
 from workbench.storage import ensure, safe
 
 from .markdown import documents, locate, sentence
@@ -41,7 +42,7 @@ def draft(db, s, *, batch=None, eval_id=None):
     meta, items = evidence(db, s, batch, eval_id)
     folder = db.folders[s.project]
     sources = Sources(db, s)
-    if not sources.folder.exists():
+    if not io_path(sources.folder).exists():
         archive(db.root, folder, s.manifest)
         sources = Sources(db, s)
     ensure(sources.versions, "缺少本轮原文定位表")
@@ -106,9 +107,10 @@ def draft(db, s, *, batch=None, eval_id=None):
             notes[sid] = dict(conflict=str(exc))
     ensure(files, "未找到任何可核对的 RR Markdown 原件")
     documents(folder, files)
-    if out.exists():
+    if io_path(out).exists():
         ensure(
-            report.exists() and read(report)["revision"] == version, "检测到已有文案或来源变化，拒绝覆盖"
+            io_path(report).exists() and read(report)["revision"] == version,
+            "检测到已有文案或来源变化，拒绝覆盖",
         )
         return out
     write(

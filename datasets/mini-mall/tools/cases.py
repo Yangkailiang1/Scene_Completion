@@ -1,6 +1,7 @@
 from interfaces import business_field
 
 from scene_completion.common.io import index, read, require
+from scene_completion.common.paths import io_path
 
 OPERATIONS = {
     "创建商品": "C",
@@ -68,7 +69,7 @@ def extract(root, project, cid):
     ]
     case = dict(version="1.0", project_id=project["project_id"], id=cid, name=name, steps=steps)
     sr_path = folder / "behaviour/SR/main_success.json"
-    if not sr_path.exists():
+    if not io_path(sr_path).exists():
         return case
     sr = read(sr_path)
     actions = index(sr["action"])

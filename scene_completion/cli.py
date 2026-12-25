@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .common.io import FILES, ROOT, read
 from .common.model import inspect
+from .common.paths import io_path
 from .concerns import CONCERNS
 from .engine import run, verify
 
@@ -47,7 +48,7 @@ def main(argv=None, *, fixed_step=None):
         for rec in records:
             if rec["state"] == "failed":
                 print(rec["error"], file=sys.stderr)
-        if (dest / FILES[7]).exists():
+        if io_path(dest / FILES[7]).exists():
             out = read(dest / FILES[7])
             print("scenarios", len(out["scenarios"]), "complete", out["complete"])
         if any(r["state"] == "failed" for r in records):

@@ -6,7 +6,9 @@ from fastapi import Depends, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from rr_revision.paths import download_name
 from rr_revision.store import Editions
+from scene_completion.common.paths import io_path
 
 from .storage import ensure, safe
 
@@ -62,9 +64,9 @@ def register(app, root, current):
             return m
         ensure(request.query_params.get("release") == m["release"], "导出版本已更新", 409)
         ensure(key in m["sha256"], "未登记的导出文件", 404)
-        data = safe(path, *key.split("/")).read_bytes()
+        data = io_path(safe(path, *key.split("/"))).read_bytes()
         ensure(sha256(data).hexdigest() == m["sha256"][key], "文件摘要不符", 409)
-        name = quote(key.replace("/", "-"), safe="")
+        name = quote(download_name(key), safe="")
         return Response(
             data,
             media_type="application/octet-stream",

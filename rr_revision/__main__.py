@@ -35,13 +35,13 @@ def main(argv=None):
             if not args.anchors:
                 p.error("请提供 --anchors")
             bundle = build(db, s, read(args.anchors), batch=args.batch, eval_id=args.eval_id)
-            version, release = editions.publish(bundle)
+            version, _ = editions.publish(bundle)
         else:
             if not args.version:
                 p.error("请提供 --version")
-            version = args.version
-            release = editions.export(version)
-        print(editions.path / version / "releases" / release)
+            version = editions.resolve_version(args.version)
+            editions.export(version)
+        print(editions.release(version)[0])
         return 0
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(e, file=sys.stderr)

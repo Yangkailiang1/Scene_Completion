@@ -1,6 +1,7 @@
 """Resolve a run's own coordinates, fail closed on stale files."""
 
 from scene_completion.common.io import digest
+from scene_completion.common.paths import io_path
 from workbench.storage import ensure, safe
 
 from .maps import check
@@ -13,7 +14,7 @@ class Sources:
         self.folder = safe(db.root, "provenance_snapshots", s.project, s.id)
         self.versions = {}
         self.cache = {}
-        if self.folder.exists():
+        if io_path(self.folder).exists():
             index = load(safe(self.folder, "index.json"))
             ensure(
                 index["run_id"] == s.id

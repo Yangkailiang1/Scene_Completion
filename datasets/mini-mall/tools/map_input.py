@@ -14,6 +14,7 @@ import model
 
 from scene_completion.common.io import digest, read, require, write
 from scene_completion.common.model import Project, inspect
+from scene_completion.common.paths import io_path, resolved
 
 HERE = Path(__file__).resolve().parent
 PARTS = {"actors": actors, "interfaces": interfaces, "model": model, "constraints": constraints}
@@ -42,10 +43,10 @@ def main():
     opts = p.parse_args()
     root = opts.source
     out = opts.out
-    require(not out.resolve().is_relative_to(root.resolve()), "输入产物须与来源分离")
+    require(not resolved(out).is_relative_to(resolved(root)), "输入产物须与来源分离")
     shared = out / "project.json"
     require(not opts.case or opts.part in ("all", "cases"), "--case 只能用于用例转换")
-    project = read(shared) if shared.exists() and (opts.case or opts.part != "all") else {}
+    project = read(shared) if io_path(shared).exists() and (opts.case or opts.part != "all") else {}
     if not project or (opts.part == "all" and not opts.case):
         project = {}
         for tool in PARTS.values():
@@ -55,7 +56,7 @@ def main():
         project.update(PARTS[opts.part].extract(root))
     model_index = Project(project)
     require(not opts.case or opts.case in project["case_order"], "用例不在清单中")
-    if not shared.exists() or not opts.case:
+    if not io_path(shared).exists() or not opts.case:
         write(shared, project)
     failures = {}
     if opts.part in ("all", "cases"):
@@ -65,15 +66,15 @@ def main():
                 case = cases.extract(root, project, cid)
                 model_index.check_case(cid, case)
                 try:
-                    previous = read(dest) if dest.exists() else None
+                    previous = read(dest) if io_path(dest).exists() else None
                 except ValueError:
                     previous = None
                 if previous != case:
                     write(dest, case)
             except (KeyError, ValueError, StopIteration, IndexError, OSError) as e:
                 failures[cid] = f"{type(e).__name__} {e}"
-                if dest.exists():
-                    dest.replace(dest.with_suffix(".invalid"))
+                if io_path(dest).exists():
+                    io_path(dest).replace(io_path(dest.with_suffix(".invalid")))
     _, valid, errors, revisions = inspect(out)
     failures.update(errors)
     report = dict(

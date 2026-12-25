@@ -1,6 +1,7 @@
 """Agent-curated rules. Only positive text is used as evidence."""
 
 from scene_completion.common.io import require
+from scene_completion.common.paths import io_path
 
 # Stable rule ID, positive statement, class, operations, affected fields, violation.
 RULES = [
@@ -43,7 +44,7 @@ RULES = [
 
 
 def extract(root):
-    lines = (root / "功能设计_spec.md").read_text(encoding="utf-8").splitlines()
+    lines = io_path(root / "功能设计_spec.md").read_text(encoding="utf-8").splitlines()
     rules = []
     for rid, quote, kind, ops, fields, reason in RULES:
         line = next(
