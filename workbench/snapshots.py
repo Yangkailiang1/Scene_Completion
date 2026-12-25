@@ -49,6 +49,17 @@ class Snapshot:
     def rows(self, cid, i):
         return self.stages.get(cid, {}).get(i, [])
 
+    @cached_property
+    def isolation_gaps(self):
+        return [
+            {k: d[k] for k in ("case_id", "step_id", "targets", "operation", "decision_id")}
+            for cid in self.cases
+            for d in self.rows(cid, 3)
+            if d["status"] == "missing_input"
+            and d["concern"] == "horizontal"
+            and d["template_id"] == "out_of_scope"
+        ]
+
     def source(self, cid=None):
         if not self.inputs:
             return None
@@ -106,6 +117,7 @@ class Snapshot:
             scope=self.scope,
             requested_until=target,
             complete=self.output["complete"] if self.output else None,
+            isolation_gaps=self.isolation_gaps,
             committed=done,
             planned=size,
             cases=cases,

@@ -1,2 +1,3 @@
 # Keep published baseline bytes identical on every checkout.
 datasets/*/baseline/** -text
+datasets/mini-mall/source/** -text

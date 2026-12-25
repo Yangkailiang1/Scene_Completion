@@ -89,10 +89,27 @@ class Recorder:
                 row.update(reused_from=parent, steps=list(rows))
                 return parent, rows
 
+        execute = cli.run
+
+        def with_sources(folder, **kwargs):
+            dest = execute(folder, **kwargs)
+            started = perf_counter_ns()
+            try:
+                from provenance.maps import archive
+                from scene_completion.common.io import read
+
+                result = archive(self.root, folder.parent, read(dest / "manifest.json"))
+            except Exception as exc:
+                print("追溯归档失败，保留本轮生成结果", exc, file=sys.stderr)
+                result = dict(state="failed", error=str(exc)[:400])
+            self.info["provenance"] = result | {"elapsed_ns": perf_counter_ns() - started}
+            return dest
+
         code = 1
         Thread(target=self.heartbeat, daemon=True).start()
         try:
             with (
+                patch.object(cli, "run", with_sources),
                 patch.object(engine, "generate", measured),
                 patch.object(engine, "reusable", lookup),
                 patch.object(engine, "write", self.persisted),

@@ -53,6 +53,7 @@ def stats(book):
     return metadata(s) | dict(
         generated_at=now(),
         revision=digest([reviews, issues]),
+        isolation_gaps=s.isolation_gaps,
         funnel=funnel,
         decisions={k: decisions[k] for k in ("enabled", "skipped", "missing_input", "error")},
         matrix=[

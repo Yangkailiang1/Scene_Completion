@@ -9,6 +9,7 @@ import actors
 import cases
 import constraints
 import interfaces
+import locations
 import model
 
 from scene_completion.common.io import digest, read, require, write
@@ -96,6 +97,7 @@ def main():
         ],
         rule_sources={r["id"]: r["source"] for r in project["constraints"]},
     )
+    locations.save(root, out, project, [opts.case] if opts.case in valid else valid)
     write(out.parent / "mapping_report.json", report)
     print(f"{out}: {len(valid)}/{len(model_index.order)}")
     if failures:

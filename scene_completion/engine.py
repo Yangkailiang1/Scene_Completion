@@ -13,6 +13,20 @@ STEPS = {n: next((PACKAGE / "steps").glob(f"{n:02}_*")) for n in range(1, 8)}
 RECOVERABLE = (ValueError, KeyError, IndexError, TypeError, OSError)
 
 
+def blocking_decision(row, project):
+    from .concerns.human import ISOLATED_OPS
+
+    if row["status"] != "missing_input":
+        return row["status"] == "error"
+    targets = row.get("targets", [])
+    return not (
+        (row["group"], row["concern"], row["template_id"]) == ("human", "horizontal", "out_of_scope")
+        and row.get("operation") in ISOLATED_OPS
+        and len(targets) == 1
+        and project.entities[targets[0]]["isolated"] == "unknown"
+    )
+
+
 def revisions():
     versions = {i: {} for i in STEPS}
     for directory in (PACKAGE, ROOT / "contracts"):
@@ -192,7 +206,7 @@ def run(
                 prev[i] = rows
                 stamps[str(i)] = dict(key=keys[i], digest=digest(rows), reused=i in cached)
                 rec.update(last_completed_step=i, state="done" if i == 7 else "running")
-                if i == 3 and any(r["status"] in ("error", "missing_input") for r in rows):
+                if i == 3 and any(blocking_decision(r, project) for r in rows):
                     clean = False
                 if i == 7:
                     all_scenarios.extend(rows)
@@ -268,7 +282,7 @@ def verify(folder, dest):
             require(digest(rows) == info["steps"][cid][str(i)]["digest"], f"{cid}/{i:02} 分片内容已变化")
             require(rows == generate(ctx, i, prev, meta, info["scope"]), f"{cid}/{i:02} 与重算结果不同")
             prev[i] = rows
-            if i == 3 and any(r["status"] in ("error", "missing_input") for r in rows):
+            if i == 3 and any(blocking_decision(r, project) for r in rows):
                 clean = False
         output.extend(prev.get(7, []))
     if info["requested_until"] == 7:

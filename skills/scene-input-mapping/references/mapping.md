@@ -4,7 +4,7 @@
 
 - 用例清单包括尚未完成抽取的用例，顺序取业务目录。项目原文已经写明认证失败才设 auth_exception_present 为真。正向“验证身份”本身不成立。
 - 参与者区分 human、system、external、llm。唯一 system 是被测系统。角色不明确时使用有依据的人类参与者分类，不补造允许或拒绝。无权限证据可省略 permissions。
-- 实体需要属性类型和用户隔离标志。沿 E-R 图和明确归属规则判断 isolated。只保留确定的紧密业务关系，父指向子用 contains，发起端指向被绑定端用 binds。模块包含、调用、需求归属等结构边不能直接复制为业务关系。
+- 实体需要属性类型和用户隔离标志。沿 E-R 图和明确归属规则判断 isolated。true 表示用户隔离，false 表示明确共享。仅 internal、无开发者实体或证据不足时用 "unknown"，记录缺口。只有 R.R_detail、U、D、Bind 产生非阻塞的水平越权缺口。只保留确定的紧密业务关系，父指向子用 contains，发起端指向被绑定端用 binds。模块包含、调用、需求归属等结构边不能直接复制为业务关系。
 - interfaces 只收人类在 RR 层填写或选择的业务字段约束，例如 body.captcha、path.productId。纯认证凭据头（如 header.Authorization、Token）归身份认证关注点处理。自动幂等键、系统版本号也不写入 request_fields 或 input_fields。忽略 min_length=0，保留有效上限。min_length=0 或 max_bytes=0 均不足以单独构成约束。未知字段约束省略。无接口定义不填 interface_id。仅在实体属性具有明确输入限制时写 field_constraints，持久化必有不等于用户必填。
 - constraints 只收原文明示的业务约束。填写唯一 ID、scope、type、operations、targets、exception，可附正向 source 及明确的 response。相同文案不能替代不同业务规则 ID。
 

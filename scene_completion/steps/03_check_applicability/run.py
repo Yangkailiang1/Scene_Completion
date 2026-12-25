@@ -77,14 +77,18 @@ def evaluate(ctx, step, row):
                         )
         elif c == "horizontal":
             isolated = ctx.project.entities[ent]["isolated"]
-            yield decision(
-                "out_of_scope",
-                isolated and op in ISOLATED_OPS,
-                "共享实体"
-                if not isolated
-                else ("隔离实体且命中白名单" if op in ISOLATED_OPS else "操作不在水平越权白名单"),
-                **target,
-            )
+            if op not in ISOLATED_OPS:
+                yield decision("out_of_scope", False, "操作不在水平越权白名单", **target)
+            elif isolated == "unknown":
+                unknown = decision("out_of_scope", False, "缺少用户归属隔离依据", **target)
+                yield unknown | {"status": "missing_input"}
+            else:
+                yield decision(
+                    "out_of_scope",
+                    isolated is True,
+                    "隔离实体且命中白名单" if isolated else "共享实体",
+                    **target,
+                )
         elif c in ("misuse", "target_object"):
             for t, ops in (MISUSE if c == "misuse" else OBJECT_OPS).items():
                 yield decision(t, op in ops, op + (" 命中 " if op in ops else " 不适用 ") + t, **target)

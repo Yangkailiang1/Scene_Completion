@@ -1,0 +1,167 @@
+{
+  "version": "1.0",
+  "project_id": "mini-mall",
+  "input_file": "cases/UC-002.json",
+  "input_revision": "fed947dc49f942eb1ecf0c5ff368653cb7e9f285eb44a4a6b60512fb0fe3f254",
+  "documents": {
+    "rr": {
+      "kind": "rr",
+      "path": "source/系统需求_spec.md",
+      "sha256": "308682507a3f98c937f8ab39a105883cdbcbaa1cde98766ffe65376437d1c788"
+    },
+    "design": {
+      "kind": "sr",
+      "path": "source/功能设计_spec.md",
+      "sha256": "bd0c2eab93e3064bbe4f6bf64e432bf83f3e583ee4ce6fccaaf49bc9cf6db152"
+    },
+    "ssd": {
+      "kind": "intermediate",
+      "path": "source/行为模型/Product/查询商品列表/SSD.json",
+      "sha256": "db8bd403574537cbc0b98344b71488e13ed9b6bfb5a5020ccf9bcc80a93cf71d"
+    }
+  },
+  "links": {
+    "": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 44,
+          "line_end": 44,
+          "heading": "UC-002 查询商品列表"
+        }
+      ]
+    },
+    "/steps/0": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 55,
+          "line_end": 55,
+          "step_label": "R1"
+        }
+      ],
+      "via": [
+        {
+          "document_id": "ssd",
+          "pointer": "/scenarios/SC_MAIN/interaction/0/source_refs/0"
+        }
+      ]
+    },
+    "/steps/0/operations/0": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 55,
+          "line_end": 55
+        },
+        {
+          "document_id": "rr",
+          "line_start": 56,
+          "line_end": 56
+        }
+      ]
+    },
+    "/steps/0/input_fields/0": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 50,
+          "line_end": 50
+        },
+        {
+          "document_id": "rr",
+          "line_start": 55,
+          "line_end": 55
+        }
+      ]
+    },
+    "/steps/0/input_fields/1": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 51,
+          "line_end": 51
+        },
+        {
+          "document_id": "rr",
+          "line_start": 55,
+          "line_end": 55
+        }
+      ]
+    },
+    "/steps/0/input_fields/2": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 52,
+          "line_end": 52
+        },
+        {
+          "document_id": "rr",
+          "line_start": 55,
+          "line_end": 55
+        }
+      ]
+    },
+    "/steps/0/input_fields/3": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 53,
+          "line_end": 53
+        },
+        {
+          "document_id": "rr",
+          "line_start": 55,
+          "line_end": 55
+        }
+      ]
+    },
+    "/steps/1": {
+      "source_refs": [
+        {
+          "document_id": "rr",
+          "line_start": 57,
+          "line_end": 57,
+          "step_label": "R3"
+        }
+      ],
+      "via": [
+        {
+          "document_id": "ssd",
+          "pointer": "/scenarios/SC_MAIN/interaction/1/source_refs/0"
+        }
+      ]
+    },
+    "/sr_events/0": {
+      "source_refs": [
+        {
+          "document_id": "design",
+          "line_start": 88,
+          "line_end": 88,
+          "step_label": "S2"
+        }
+      ]
+    },
+    "/sr_events/1": {
+      "source_refs": [
+        {
+          "document_id": "design",
+          "line_start": 88,
+          "line_end": 88,
+          "step_label": "S2"
+        }
+      ]
+    },
+    "/sr_events/2": {
+      "source_refs": [
+        {
+          "document_id": "design",
+          "line_start": 90,
+          "line_end": 90,
+          "step_label": "S4"
+        }
+      ]
+    }
+  }
+}
