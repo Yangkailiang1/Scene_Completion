@@ -18,7 +18,6 @@ __pycache__/
 /evaluation/results/
 
 /frontend/node_modules/
-/frontend/dist/
 /frontend/coverage/
 
 # Independent timing records
@@ -30,3 +29,11 @@ __pycache__/
 !/datasets/mini-mall/source/
 /datasets/*/provenance/
 !/datasets/mini-mall/provenance/
+
+# Windows portable build cache and extracted release
+/.win-cache/
+/runtime/
+/wheels/
+*.whl
+/Scene_completion_v2-win64-offline.zip
+/PORTABLE.json

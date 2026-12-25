@@ -1,3 +1,6 @@
 # Keep published baseline bytes identical on every checkout.
 datasets/*/baseline/** -text
 datasets/mini-mall/source/** -text
+frontend/dist/** -text
+*.bat text eol=crlf
+README_WINDOWS.txt text eol=crlf

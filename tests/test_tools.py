@@ -14,7 +14,9 @@ SKILL = ROOT / "skills/scene-input-mapping/scripts"
 
 
 def launch(*args, code=0):
-    proc = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True)
+    proc = subprocess.run(
+        [sys.executable, "-X", "utf8", *args], cwd=ROOT, capture_output=True, encoding="utf-8"
+    )
     assert proc.returncode == code, (proc.stdout, proc.stderr)
     return proc.stdout
 

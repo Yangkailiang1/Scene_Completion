@@ -5,6 +5,8 @@ description: 在 Scene_completion_v2 中独立抽取需求异常 E 和 RR 系统
 
 # 三方场景评审
 
+**Windows 内网便携包** 先读 README_WINDOWS.txt。以下所有示例中的 python 统一替换为 .\runtime\python\python.exe -X utf8，在解压后的项目根目录执行。严禁安装 Node、使用系统 Python 或联网装包。
+
 在 V2 项目根目录执行。先读 docs/evaluation-spec.md、evaluation/schemas 下的三份契约。按用例交付，保留来源版本、定位和原义。允许通过 datasets 下的 agent_status.json 报告进度，勿放原文、密钥或评测答案。
 
 ## 固定生成版本

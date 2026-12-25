@@ -6,9 +6,15 @@
 
 Windows 用户若遇到旧版 RR 导出报 WinError 206，可在工作台重试导出，沿用已保存的业务决定。新版使用短目录，路径与原文的对应关系见[交付说明](docs/workbench.md)。
 
+## Windows x64 内网交付
+
+客户下载 GitHub Release 的 **Scene_completion_v2-win64-offline.zip**，解压至短路径，双击 start_workbench.bat，打开 http://127.0.0.1:8765/ 。包内有 Python 3.12.10、预装依赖、离线 wheels 和前端静态文件。内网 Agent 只使用 `.\runtime\python\python.exe -X utf8`，严禁安装 Node 或联网装包。详见 [Windows 操作手册](README_WINDOWS.txt)。
+
+Scene_completion_v2.zip 是不含运行时的源码包，同样带有已构建前端。两份包都从已提交的 Git 版本生成。发行维护流程见[构建与验收](docs/windows-bundle.md)。
+
 ## 核验工作台
 
-交付 ZIP 已包含前端，Git 检出后先执行 `(cd frontend && npm ci && npm run build)`。在项目虚拟环境中安装服务并启动。
+Git 分支和两种 ZIP 均已包含前端。以下命令仅供使用自备 Python 的联网开发环境安装和启动。
 
 ```sh
 python -m pip install -r requirements-workbench.txt

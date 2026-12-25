@@ -5,6 +5,8 @@ description: 将客户已有 RR/SR、SSD、接口表、实体及业务规则映�
 
 # 映射客户输入
 
+**Windows 内网便携包** 先读 README_WINDOWS.txt。以下所有示例中的 python 统一替换为 .\runtime\python\python.exe -X utf8，在解压后的项目根目录执行。严禁安装 Node、使用系统 Python 或联网装包。
+
 与 Scene_completion_v2 项目一起使用。先定位项目根目录（包含 SPEC.md 和 contracts/），从该目录执行下列命令。独立安装 Skill 时给脚本传入实际路径，校验工具支持 `--repo`。
 
 1. 运行 `python skills/scene-input-mapping/scripts/inventory.py <原始目录>`。先列出可用材料和缺口。工具仅列文件名，不读取评测答案。为当前项目明确正向材料白名单。外部材料逐个按原始字节只读复制到 `datasets/<项目>/source/`，校验 SHA-256，拒绝越界及符号链接。不得整体复制含测试答案的目录。中间 JSON 优先，证据不足可回查正向 RR/SR 规格。已有异常仅用于确认项目是否已写认证失败。禁止把评估集、历史输出、异常答案当作规则材料。
