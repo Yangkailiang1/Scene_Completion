@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scene_completion.common.io import digest, load_rows, read, require, write
+from scene_completion.common.io import digest, encode, load_rows, read, require, write
 from workbench.storage import safe, segment
 
 from .alignment import align, candidates, check, prepare_units
@@ -40,6 +40,12 @@ def compact(units):
         "prefix",
         "checks",
         "validation_source",
+        "source_id",
+        "response_source",
+        "event_id",
+        "slot",
+        "rule_id",
+        "channel",
     }
     return {
         ch: {uid: {k: v for k, v in u.items() if k not in skip} for uid, u in data.items()}
@@ -133,10 +139,13 @@ class Plan:
         if not dest.exists():
             with TemporaryDirectory(dir=folder) as tmp:
                 path = Path(tmp) / "packs"
-                write(path / "units.json", self.payload)
+                (path / "cases").mkdir(parents=True)
+                # The entire private staging directory is committed with one rename.
+                (path / "units.json").write_bytes(encode(self.payload).encode())
                 for pid, item in self.manifest["packs"].items():
-                    write(safe(path, *item["path"].split("/")), self.parts[pid])
-                write(path / "manifest.json", self.manifest)
+                    target = safe(path, *item["path"].split("/"))
+                    target.write_bytes(encode(self.parts[pid]).encode())
+                (path / "manifest.json").write_bytes(encode(self.manifest).encode())
                 (path / "decisions").mkdir()
                 path.rename(dest)
         self.ensure_files(folder)

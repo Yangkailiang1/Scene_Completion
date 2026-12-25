@@ -4,6 +4,8 @@
 
 **三方只匹配异常场景，只计算场景漏报率和生成有效率。** 关注点用于生成和排查。评测不从 01–06 构造关注点清单，不要求 E 或 GT 标注 `group`、`concern`。这两个标签不参与候选筛选、匹配、归并、计分资格或分子分母。
 
+当前默认按 [V2.1 分包契约](v2.1-input-trace-spec.md#7-cli-与文件约定) 执行 pack、merge、check-packs。未启用分包的旧批次仍可直接 validate。分包仅改变交付形式，以下指标与候选范围继续生效。
+
 ## 1. 旧版核对与本版选择
 
 核对过两个版本。旧工作区 `Scene_Completion-main` 的交互计分代码使用 `coverage-any-confirmed-v2`，旧记录允许多对多的 full、partial 都计覆盖。GitHub 主线 `eb9b42c` 已给结构化流程增加 **`coverage-g-obligation-v3`**，明确要求每个 G 独立成行。V2 沿用后者的场景归组与两项指标公式，另用 `evaluation_scope=rr-scenario-only-v1` 标识本版范围。生成哪些异常由 [V2 生成规格](../SPEC.md)决定。历史报告按保存时的策略展示，禁止跨策略直接做升降结论。

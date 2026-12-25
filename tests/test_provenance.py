@@ -111,3 +111,46 @@ def test_xlsx(tmp_path):
     for change in [dict(sheet="X"), dict(cell_range="A3"), dict(cell_range="B2:A1")]:
         with pytest.raises(ValueError):
             excerpt(tmp_path, doc, ref | change)
+
+
+def test_schema_and_gap_reporting(tmp_path):
+    from scene_completion.common.io import validator
+
+    folder = copytree(MALL, tmp_path / "mini")
+    project = read(folder / "input/project.json")
+    for v in (None, 0, 1, "true", "internal"):
+        project["data_model"]["entities"][0]["isolated"] = v
+        assert not validator("project").is_valid(project)
+    assert (ROOT / "contracts/project.schema.json").read_bytes() in (ROOT / "SPEC.md").read_bytes()
+    source = folder / "provenance/project.json"
+    data = read(source)
+    data["links"].pop("/actors/0")
+    data["links"]["/actors/1"] = {"gap": "ambiguous"}
+    write(source, data)
+    assert inspect_maps(folder, "mini-mall")["counts"] == dict(located=72, gap=1, missing=1, invalid=0)
+
+
+def test_unknown_detail_and_shared_in_same_step(tmp_path):
+    path = tmp_path / "input"
+    project = read(MALL / "input/project.json")
+    project["case_order"] = ["UC-003"]
+    product = project["data_model"]["entities"][0]
+    product["isolated"] = "unknown"
+    project["data_model"]["entities"].extend(
+        [dict(product, id="Order", isolated=True), dict(product, id="Tag", isolated=False)]
+    )
+    case = read(MALL / "input/cases/UC-003.json")
+    case["steps"][0]["operations"] = [
+        dict(operation="R.R_detail", target=k) for k in ["Product", "Order", "Tag"]
+    ]
+    write(path / "project.json", project)
+    write(path / "cases/UC-003.json", case)
+    dest = run(path, tmp_path / "runs")
+    rows = load_rows(dest / "cases/UC-003/03_decisions.jsonl")
+    assert {d["targets"][0]: d["status"] for d in rows if d["concern"] == "horizontal"} == {
+        "Product": "missing_input",
+        "Order": "enabled",
+        "Tag": "skipped",
+    }
+    assert read(dest / FILES[7])["complete"]
+    verify(path, dest)

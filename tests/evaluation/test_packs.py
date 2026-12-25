@@ -120,3 +120,35 @@ def test_cannot_certify_missing_or_tampered(tmp_path, batch):
     write(batch / "packs/cross_case.json", {})
     with pytest.raises(ValueError):
         evaluate(tmp_path, P, "trial", "check-packs")
+
+
+def test_reuse_only_unchanged_and_revisit_pending(tmp_path, batch):
+    args = ["--project", P, "--batch", "trial"]
+    assert main(["pack", *args], tmp_path) == 0
+    m = decide(batch)
+    f = batch / "packs/decisions" / (next(iter(m["packs"])) + ".jsonl")
+    rows = load_rows(f)
+    rows[0]["status"] = "pending"
+    write(f, rows)
+    assert main(["merge", *args], tmp_path) == 0
+    assert main(["check-packs", *args], tmp_path) == 0
+    assert evaluate(tmp_path, P, "trial", "check-packs")["pending"] == 1
+    dst = prepare(tmp_path, P, "baseline", "next")
+    for file in ("e.jsonl", "gt.jsonl"):
+        write(dst / file, load_rows(batch / file))
+    assert evaluate(tmp_path, P, "next", "pack", reuse="trial")["missing"] == 1
+    rows[0].update(status="none", revision=2)
+    write(f, rows)
+    assert main(["merge", *args], tmp_path) == 0
+    assert evaluate(tmp_path, P, "trial", "check-packs")["pending"] == 0
+    changed = prepare(tmp_path, P, "baseline", "changed")
+    write(changed / "gt.jsonl", load_rows(batch / "gt.jsonl"))
+    e = load_rows(batch / "e.jsonl")
+    e[0]["condition"] = "新条件"
+    write(changed / "e.jsonl", e)
+    summary = evaluate(tmp_path, P, "changed", "pack", reuse="trial")
+    assert 0 < summary["missing"] < summary["manual"]
+    assert all(x["right_id"] != "a" for x in load_rows(changed / "matches.jsonl"))
+    assert all(
+        read(log)["elapsed_ns"] > 0 for log in (tmp_path / "telemetry").glob("*/*/offline/*.json")
+    )

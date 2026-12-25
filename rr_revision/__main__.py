@@ -2,6 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from observability.offline import phase
 from scene_completion.common.io import ROOT, read
 from workbench.discovery import Catalog
 
@@ -26,7 +27,8 @@ def main(argv=None):
         if args.command == "draft":
             from .draft import draft
 
-            print(draft(db, s, batch=args.batch, eval_id=args.eval_id))
+            with phase(db.root, s.project, s.id, "rr_revision.draft", args.batch or args.eval_id):
+                print(draft(db, s, batch=args.batch, eval_id=args.eval_id))
             return 0
         editions = Editions(db, s)
         if args.command == "prepare":

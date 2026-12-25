@@ -6,6 +6,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from observability.offline import phase
 from scene_completion.common.io import ROOT, digest, encode, load_rows, read, require, write
 from workbench.discovery import Catalog, files
 from workbench.storage import safe, segment
@@ -117,9 +118,17 @@ def main(argv=None, root=ROOT):
             require(args.run, "请选择 --run")
             print(prepare(root, pid, args.run, batch))
         else:
-            result = evaluate(
-                root, pid, batch, args.command, args.eval_id, pack_id=args.pack, reuse=args.reuse_batch
-            )
+            rid = read(safe(root, "evaluation", "data", pid, batch, "frozen.json"))["run_id"]
+            with phase(root, pid, rid, "evaluation." + args.command, batch):
+                result = evaluate(
+                    root,
+                    pid,
+                    batch,
+                    args.command,
+                    args.eval_id,
+                    pack_id=args.pack,
+                    reuse=args.reuse_batch,
+                )
             print(encode(result))
             if args.command == "check-packs" and result["missing"]:
                 return 2

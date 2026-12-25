@@ -54,13 +54,16 @@ def draft(db, s, *, batch=None, eval_id=None):
     report = safe(dest, "draft-report.json")
     version = digest([s.id, meta, sources.versions, digest(s.output)])
     files, cases, notes, problems, sections = {}, {}, {}, {}, {}
+    texts = {}
     for cid in s.cases:
         try:
             root = only_rr(sources, f"cases/{cid}.json", "")
             path = root["path"]
             files[path] = root["sha256"]
             anchor = dict(file=path, heading=root["heading"])
-            doc = documents(folder, {path: root["sha256"]})[path]
+            if path not in texts:
+                texts.update(documents(folder, {path: root["sha256"]}))
+            doc = texts[path]
             section = locate(doc, anchor)
             ensure(section["start"] + 1 == root["line_start"], "章节坐标失效")
             cases[cid] = anchor

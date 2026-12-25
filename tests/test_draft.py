@@ -115,3 +115,26 @@ def test_archived_trace_and_published_e(current):
         archive_file = db.root / "provenance_snapshots" / s.project / s.id / "source/系统需求_spec.md"
         archive_file.write_text("invalid")
         assert get("UC-003", "unique")["errors"]
+
+
+def test_two_originals_and_unlocated_step(current):
+    from hashlib import sha256
+
+    db, s = current
+    d = db.folders[s.project]
+    text = (d / "source/系统需求_spec.md").read_text()
+    second = d / "source/part-two.md"
+    second.write_text(text.replace("Mini商城系统需求规格说明", "第二册"))
+    path = d / "provenance/cases/UC-005.json"
+    m = read(path)
+    m["documents"]["rr"].update(
+        path="source/part-two.md", sha256=sha256(second.read_bytes()).hexdigest()
+    )
+    m["links"]["/steps/0"] = {"gap": "ambiguous"}
+    write(path, m)
+    a = read(draft(db, s, batch="draft"))
+    assert len(a["files"]) == 2
+    assert a["cases"]["UC-005"]["file"] == "source/part-two.md"
+    bundle = build(db, s, a, batch="draft")
+    assert {x["state"] for x in bundle["items"] if x["case_id"] == "UC-005"} == {"blocked"}
+    assert all(x["state"] == "proposed" for x in bundle["items"] if x["case_id"] == "UC-003")
