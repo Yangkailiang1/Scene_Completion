@@ -22,6 +22,9 @@ def evidence(db, s, batch, eval_id):
         e = get(safe(folder, "e.jsonl"))
         raw = get(safe(folder, "matches.jsonl"))
         ensure(isinstance(e, list) and isinstance(raw, list) and config, "缺少 E、对应文件或完成标记")
+        from evaluation.packs import verify_folder
+
+        verify_folder(folder, frozen, raw, strict=config["alignment_complete"])
         units, pending = prepare_units(frozen, e, [], config)
         edges = align(units, [x for x in raw if x["pair"] == "G_E"], pending)
         # Validate shared service memberships with the same rules as scoring.

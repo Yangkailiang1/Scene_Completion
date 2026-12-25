@@ -1,3 +1,4 @@
+import { Origins } from "./Origins";
 import { useState } from "react";
 import {
   Context,
@@ -210,14 +211,7 @@ function Detail({
             <Warn text={"缺少步骤 " + t?.absent.join("、")} />
           )}
           {t?.missing_decisions.length > 0 && <Warn text="判定链不完整" />}
-          {t &&
-            Object.entries<Row>(t.evidence).map(([k, v]) => (
-              <Json
-                key={k}
-                title={(v.error ? "⚠ " + v.error + " · " : "") + k}
-                data={v.value ?? v}
-              />
-            ))}
+          {t && <Origins trace={t} row={r} />}
         </section>
         <section>
           <h3>逐步追溯</h3>

@@ -34,13 +34,20 @@ python -m evaluation.cli prepare --project "$PROJECT" --run "$RUN" --batch "$BAT
 ## 判断并发布
 
 ```sh
-python -m evaluation.cli candidates --project "$PROJECT" --batch "$BATCH"
+python -m evaluation.cli pack --project "$PROJECT" --batch "$BATCH"
+# 按下方规则交付 decisions 后，每个包合并一次
+python -m evaluation.cli merge --project "$PROJECT" --batch "$BATCH" --pack "$PACK_ID"
+python -m evaluation.cli check-packs --project "$PROJECT" --batch "$BATCH"
+# 全集核对通过并确认 completion 后
 python -m evaluation.cli validate --project "$PROJECT" --batch "$BATCH"
 python -m evaluation.cli score --project "$PROJECT" --batch "$BATCH" --eval-id "$REV"
 ```
 
+- 默认先 pack，原 candidates 保留用于核对。先定好 service_groups 和来源证据。按批次下 packs/manifest.json 的 packs 字典取 PACK_ID 和 path。读取 cases 下对应包及 cross_case.json（若有），每个三元数组依次为 pair、left_id、right_id。只从同一批次 packs/units.json 按渠道、ID 取所需条目。同一正文只需传一次。manifest 中的 automatic 不交给 Agent。
+- 在 packs/decisions/<PACK_ID>.jsonl 按下方单行格式为每个独立候选写一项。临时写完再原子改名。合并后等值重跑安全，漏项在 check-packs 返回 2 并列出剩余数量。格式错误或冲突返回 1，按提示修正。pending 复判须递增 revision，已确认结论变更须新建批次。禁止把未审项默认判为 none。
+- 新批次可给 pack 加 `--reuse-batch 上一批次`，仅复用同项目、范围、内容、上下文和分组未变的已确认项。读取本批次 matches.jsonl 跳过已复用的键。变动、未确认或新候选独立复审。任何输入改变均需新批次，勿编辑旧包。
 - candidates 对输入校验仅列出同一用例同一请求的自动对应。独立场景会列出同一用例内所有候选，检查用户可见的失败是否来自另一交互中的外部调用。跨用例的全局认证或共用服务超时，在 E、GT 原始证据的 failure_subtype 分别标 auth_failed 或 timeout。任一端有相应标记即可列入跨用例候选，仍需确认语义与服务身份。G 端用 scenario_id，E、GT 端用归并后的 id。关注点不参与匹配。输入失败的 automatic 对应由脚本独立建立，即使 G 是 generic、字段完全不同或不存在 G 也不要手写或否决输入边。
-- 对其他场景核对失败对象、条件、方向和处理，分别确认 G_E、GT_G、GT_E。不能凭同一 G 断定原文已覆盖测试。补查跨步骤和共享服务、全局认证，保留仅 E、仅 GT 的场景。把确认对应的 full、明确不同的 none 和待核对的 pending 写入 matches.jsonl。evidence_refs 使用来源成员 refs 中的原值。例子如下。
+- 对其他场景核对失败对象、条件、方向和处理，分别确认 G_E、GT_G、GT_E。不能凭同一 G 断定原文已覆盖测试。补查跨步骤和共享服务、全局认证，保留仅 E、仅 GT 的场景。把确认对应的 full、明确不同的 none 和待核对的 pending 经 merge 合入 matches.jsonl。evidence_refs 使用来源成员 refs 中的原值。例子如下。
 
 ```json
 {"pair":"GT_G","left_id":"t-2","right_id":"s-替换为实际场景ID","status":"full","reason":"同一商家修改商品名称时与已有商品重名","evidence_refs":["tests-v3.xlsx#更新!B27:F27"],"revision":1}

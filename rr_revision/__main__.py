@@ -11,7 +11,7 @@ from .store import Editions
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="生成或重试导出 RR 修订稿")
-    p.add_argument("command", choices=("prepare", "export"))
+    p.add_argument("command", choices=("prepare", "export", "draft"))
     p.add_argument("--root", type=Path, default=ROOT)
     p.add_argument("--project", required=True)
     p.add_argument("--run", required=True)
@@ -23,6 +23,11 @@ def main(argv=None):
     try:
         db = Catalog(args.root)
         s = db.snapshot(args.project, args.run)
+        if args.command == "draft":
+            from .draft import draft
+
+            print(draft(db, s, batch=args.batch, eval_id=args.eval_id))
+            return 0
         editions = Editions(db, s)
         if args.command == "prepare":
             if not args.anchors:

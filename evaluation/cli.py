@@ -12,6 +12,7 @@ from workbench.storage import safe, segment
 
 from .alignment import align, candidates, freeze, prepare_units
 from .metrics import calculate
+from .packs import process, verify_folder
 
 
 def prepare(root, pid, ref, batch):
@@ -34,16 +35,22 @@ def prepare(root, pid, ref, batch):
     return folder
 
 
-def evaluate(root, pid, batch, command, eval_id=None):
+def evaluate(root, pid, batch, command, eval_id=None, *, pack_id=None, reuse=None):
     folder = safe(root, "evaluation", "data", pid, batch)
     frozen = read(safe(folder, "frozen.json"))
     current = Catalog(root).snapshot(pid, frozen["ref"])
     require(freeze(current) == frozen, "冻结 G 与快照不一致")
+    if command in ("pack", "merge", "check-packs"):
+        previous = safe(folder.parent, reuse) if reuse else None
+        return process(folder, frozen, command, pack_id, previous)
     config = read(safe(folder, "completion.json"))
-    e, gt, raw = (load_rows(safe(folder, k + ".jsonl")) for k in ("e", "gt", "matches"))
+    e, raw = (load_rows(safe(folder, k + ".jsonl")) for k in ("e", "matches"))
+    gt_path = safe(folder, "gt.jsonl")
+    gt = load_rows(gt_path) if gt_path.exists() or config["gt_complete"] else []
     units, pending = prepare_units(frozen, e, gt, config)
     if command == "candidates":
         return dict(units=units, pairs=list(candidates(units)))
+    verify_folder(folder, frozen, raw, strict=config["alignment_complete"])
     edges = align(units, raw, pending)
     rows, metrics, report = calculate(units, edges, pending, config, frozen["complete"])
     result = dict(
@@ -92,19 +99,30 @@ def evaluate(root, pid, batch, command, eval_id=None):
 
 def main(argv=None, root=ROOT):
     p = argparse.ArgumentParser()
-    p.add_argument("command", choices=["prepare", "candidates", "validate", "score"])
+    p.add_argument(
+        "command", choices=["prepare", "candidates", "validate", "score", "pack", "merge", "check-packs"]
+    )
     p.add_argument("--project", required=True)
     p.add_argument("--batch", required=True)
     p.add_argument("--run")
     p.add_argument("--eval-id")
+    p.add_argument("--pack")
+    p.add_argument("--reuse-batch")
     args = p.parse_args(argv)
+    if args.pack and args.command != "merge" or args.reuse_batch and args.command != "pack":
+        p.error("--pack 仅用于 merge，--reuse-batch 仅用于 pack")
     try:
         pid, batch = segment(args.project), segment(args.batch)
         if args.command == "prepare":
             require(args.run, "请选择 --run")
             print(prepare(root, pid, args.run, batch))
         else:
-            print(encode(evaluate(root, pid, batch, args.command, args.eval_id)))
+            result = evaluate(
+                root, pid, batch, args.command, args.eval_id, pack_id=args.pack, reuse=args.reuse_batch
+            )
+            print(encode(result))
+            if args.command == "check-packs" and result["missing"]:
+                return 2
         return 0
     except (OSError, ValueError, TypeError, KeyError) as e:
         print(e, file=sys.stderr)

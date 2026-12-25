@@ -146,6 +146,9 @@ class Catalog:
         ensure(key not in self.conflicts, "运行存在冲突", 409)
         ensure(key in self.paths, "运行不存在", 404)
         inp = safe(self.folders[pid], "input") if pid in self.folders else None
+        archived = safe(self.root, "provenance_snapshots", pid, ref, "input")
+        if archived.is_dir():
+            inp = archived
         s = load(self.paths[key], ref, inp, self.cache.get(key))
         ensure(s.project == pid and s.id == ref, "项目归属已变", 409)
         if len(self.cache) > 32:

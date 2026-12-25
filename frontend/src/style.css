@@ -782,3 +782,55 @@ pre {
   color: inherit;
   white-space: nowrap;
 }
+.scope-gaps {
+  border: 1px solid #ebc983;
+  background: #fffbef;
+  color: #75491c;
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 12px 16px;
+}
+.scope-gaps small {
+  margin-left: 1em;
+  color: inherit;
+}
+.scope-gaps summary,
+.origin-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.origin-list {
+  overflow-wrap: anywhere;
+  margin-top: 16px;
+}
+.origin-list h3 {
+  margin: 18px 0 6px;
+}
+.origin-list > details {
+  border-top: 1px solid var(--border);
+  padding: 9px 0;
+}
+.citation b {
+  color: var(--blue);
+  white-space: nowrap;
+}
+.citation blockquote,
+.e-fact {
+  margin: 8px 0;
+  border-left: 3px solid #6290de;
+  padding: 6px 10px;
+  background: #f6f9ff;
+  white-space: pre-wrap;
+}
+.citation mark {
+  background: #fff0bc;
+  color: inherit;
+}
+.citation small,
+.e-fact small {
+  display: block;
+  margin-top: 5px;
+}
+.origin-list .gap {
+  color: #9a5515;
+}

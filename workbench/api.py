@@ -152,7 +152,11 @@ def create_app(root=ROOT):
 
     @app.get(R + "/scenarios/{sid}/trace")
     def chain(sid: str, b=Depends(current)):
-        return metadata(b.s) | trace(b.s, find(b.s, sid))
+        from .origins import origins
+
+        row = find(b.s, sid)
+        t = trace(b.s, row)
+        return metadata(b.s) | t | {"origins": origins(b.db, b.s, row, t)}
 
     @app.put(R + "/scenarios/{sid}/review")
     def review(sid: str, body: Review, b=Depends(current)):

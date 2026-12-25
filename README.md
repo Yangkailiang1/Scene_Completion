@@ -19,6 +19,12 @@ python -m workbench
 
 生成默认使用 `python -m observability.run run`。运行进度矩阵展示每步耗时，可展开比较历史运行。原文修订先按[内网 Agent 指引](skills/scene-evaluation/references/rr-revision.md)复用 E 和 G_E，支持无 GT。业务人员在原文旁修改、接受或拒绝建议，工作台保留原件并输出 Markdown 副本。详见[计时和原文修订规格](docs/timing-rr-revision-spec.md)。
 
+## V2.1 原文追溯和评审
+
+详见[输入、追溯及 CLI 契约](docs/v2.1-input-trace-spec.md)。归属不明确的实体填 `isolated: "unknown"`。白名单内的水平越权记为非阻塞缺口。生成时由计时入口将定位表与引用原件归档到本地 provenance_snapshots。历史核验使用当轮版本。
+
+评审按 [评测 Skill](skills/scene-evaluation/SKILL.md) 依次执行 pack、merge、check-packs，核对完成后再 validate、score。用 [draft](skills/scene-evaluation/references/rr-revision.md) 制作初稿，Agent 复核文案后 prepare。无 GT 可单独准备 RR 审阅稿。
+
 ## 首次运行
 
 在项目根目录执行，使用 Python 3.12 或更高版本。当前工作区已创建 .venv，其他机器重新创建环境。内网安装可将 pip 参数改为 `--no-index --find-links <对应平台的离线包目录>`。
@@ -29,6 +35,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python datasets/mini-mall/tools/map_input.py
 python -m scene_completion.cli validate
+python -m provenance.cli validate --project mini-mall
 python -m observability.run run
 python -m scene_completion.cli verify --input datasets/mini-mall/baseline/20261225T042443-83668dcd/input --snapshot datasets/mini-mall/baseline/20261225T042443-83668dcd
 ```

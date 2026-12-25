@@ -2,13 +2,21 @@
 
 ## 1. 登记来源
 
-在项目根目录使用 `python -m observability.run run --input datasets/<项目目录>/input`。保留打印出的运行目录名作为 RUN。每次正式审阅选定一个完整的本地运行，禁止编辑锁定基线。用 scene-evaluation 的 prepare 冻结 G。按该 Skill 抽取 E，在 matches.jsonl 写入独立异常的 G_E 判断。输入校验由脚本按用例和 RR 请求自动对齐，不按字段另行补充。
+在项目根目录使用 `python -m observability.run run --input datasets/<项目目录>/input`。保留打印出的运行目录名作为 RUN。每次正式审阅选定一个完整的本地运行，禁止编辑锁定基线。用 scene-evaluation 的 prepare 冻结 G。按该 Skill 抽取 E，通过 pack、merge、check-packs 交付独立异常的 G_E 判断。输入校验由脚本按用例和 RR 请求自动对齐，不按字段另行补充。
 
 只做原文修订允许无 GT。保持 gt_complete=false，gt.jsonl 可空，独立修订命令亦可省略该文件。核对当前 RR 版本所有用例和全局规则，在确认原文异常抽取完整、所有需要人工判断的 G_E 候选已查验后，才可将 completion.json 中的 e_complete、alignment_complete 设为 true。全量复核未完成时保留 false，局部不明确的对应标 pending。现有评审有 GT 时仍按三方评审的完整性要求填写，不要覆盖旧批次。禁止将成功路径中的限制自动解释为原文已说明失败处理。
 
 ## 2. 生成 anchors.json
 
-文件放在 `evaluation/data/<project_id>/<batch>/anchors.json`。用同一版本的原始 RR Markdown 和冻结 G 生成。下面是字段示意，尖括号替换为实际值。
+默认先运行下列命令之一。优先使用计时入口归档的坐标，要求 RR 原件摘要与归档一致。没有归档的运行须提供与本轮输入完全匹配的定位表。缺少定位表的旧项目仍可按下方格式手工制作。
+
+```sh
+python -m rr_revision draft --project "$PROJECT" --run "$RUN" --batch "$BATCH"
+# 已发布版本使用另一条命令
+python -m rr_revision draft --project "$PROJECT" --run "$RUN" --eval-id "$REV"
+```
+
+按打印路径打开 anchors.json。查看同目录 draft-report.json 的 problems，核对原文冲突、步骤、标题和建议文案。来源未变的重复运行保留已有编辑。原文已变化须重新定位并另建批次。不要自动接受建议。已发布模式文件位于 `exports/<project>/<run>/drafts/<eval_id>/`，后续 --anchors 应传对应路径。工作批次文件放在 `evaluation/data/<project_id>/<batch>/anchors.json`。用同一版本的原始 RR Markdown 和冻结 G 生成。下面是字段示意，尖括号替换为实际值。
 
 ```json
 {

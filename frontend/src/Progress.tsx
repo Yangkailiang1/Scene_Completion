@@ -1,3 +1,4 @@
+import { IsolationGaps } from "./Origins";
 import { Timing, TimeDetail, clock, duration } from "./Timing";
 import { useEffect, useState } from "react";
 import {
@@ -230,6 +231,7 @@ export function Progress({
           <progress max={100} value={percent(rv.reviewed, p.total)} />
         </article>
       </div>
+      <IsolationGaps rows={p.isolation_gaps} />
       {times.error && <Warn text={times.error} />}
       <Timing ctx={ctx} data={times.value} runs={live.runs || []} />
       <div className="panel matrix">
