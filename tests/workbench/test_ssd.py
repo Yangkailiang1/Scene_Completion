@@ -32,6 +32,16 @@ def test_ssd_archive_and_counts(tmp_path):
         assert data["actors"][0]["name"] == "商家"
         assert [x["step_label"] for x in data["interactions"]] == ["R1", "R3"]
         assert data["interactions"][0]["text"] == expected["steps"][0]["text"]
+        endpoint = root + "/cases/UC-003/ssd/interaction?step_id="
+        req = client.get(endpoint + "RR-003-REQ").json()
+        assert [f["path"] for f in req["request_fields"]] == expected["steps"][0]["input_fields"]
+        assert req["sr_events"] == expected["sr_events"]
+        assert req["locations"][0]["step_label"] == "R1"
+        assert {d["step_id"] for d in req["decisions"]} == {"RR-003-REQ"}
+        res = client.get(endpoint + "RR-003-RES").json()
+        assert res["request_fields"] == res["sr_events"] == []
+        assert res["locations"][0]["step_label"] == "R3"
+        assert client.get(endpoint + "missing").status_code == 404
         case = client.get(root + "/progress").json()["cases"][2]
         assert (
             case["name"] == data["case_name"] and case["scenario_count"] == case["pending_count"] == 11
@@ -41,6 +51,8 @@ def test_ssd_archive_and_counts(tmp_path):
         assert client.get(root + "/cases/UC-003/ssd").json()["interactions"][0]["step_label"] is None
         write(archived / "input/project.json", {})
         assert client.get(root + "/cases/UC-003/ssd").json()["entities"] == []
+        invalid = client.get(endpoint + "RR-003-REQ").json()
+        assert invalid["locations"] == invalid["request_fields"] == []
         write(doc, expected)
         write(archived / "input/cases/UC-003.json", {})
         assert client.get(root + "/cases/UC-003/ssd").json()["case_name"] == expected["name"]
@@ -85,10 +97,17 @@ def test_legacy_projection_and_inheritance(tmp_path):
 
 def test_partial_ssd(tmp_path):
     src = copytree(MALL / "input", tmp_path / "datasets/mini-mall/input")
+    case = src / "cases/UC-003.json"
+    content = read(case)
+    content["steps"][0]["input_fields"] = ["body.price"]
+    write(case, content)
     dest = run(src, tmp_path / "runs", case="UC-003", until=1)
     with TestClient(create_app(tmp_path)) as client:
         base = URL + dest.name + "/cases/"
         view = client.get(base + "UC-003/ssd").json()
+        detail = client.get(base + "UC-003/ssd/interaction?step_id=RR-003-REQ").json()
+        assert detail["decisions"] is None
+        assert [f["path"] for f in detail["request_fields"]] == ["body.price"]
         assert not view["stage_07_ready"] and len(view["interactions"]) == 2
         assert client.get(base + "UC-001/ssd").status_code == 409
         assert client.get(base + "fake/ssd").status_code == 404

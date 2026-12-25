@@ -22,7 +22,7 @@ export function IsolationGaps({ rows = [] }: { rows?: Row[] }) {
   );
 }
 
-function Citation({ item: x }: { item: Row }) {
+export function Citation({ item: x }: { item: Row }) {
   const coordinate = x.cell_range
     ? (x.sheet || x.locator) + "!" + x.cell_range
     : "L" +

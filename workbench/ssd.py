@@ -62,3 +62,39 @@ def case_ssd(db, s, cid):
         stage_07_ready=7 in s.stages[cid],
         published=s.output is not None,
     )
+
+
+def interaction_detail(db, s, cid, step_id):
+    """Load only the selected interaction's evidence, from this snapshot's inputs."""
+    ensure(cid in s.cases, "无此用例", 404)
+    ensure(1 in s.stages[cid], "完整 SSD 暂不可用", 409)
+    message = next((m for m in s.rows(cid, 1) if m["step_id"] == step_id), None)
+    ensure(message, "无此交互", 404)
+    project = s.source() or {}
+    case = s.source(cid) or {}
+    fields = []
+    if message.get("interface_id"):
+        for interface in project.get("interfaces", []):
+            if interface["id"] == message["interface_id"]:
+                fields = [
+                    f
+                    for f in interface["request_fields"]
+                    if "input_fields" not in message or f["path"] in message["input_fields"]
+                ]
+                break
+    events = [e for e in case.get("sr_events", []) if e["id"] in message["sr_event_ids"]]
+    locations = []
+    for i, step in enumerate(case.get("steps", [])):
+        if step["id"] == step_id:
+            try:
+                locations = Sources(db, s).locations(f"cases/{cid}.json#/steps/{i}")
+            except (OSError, ValueError, TypeError, KeyError, IndexError):
+                pass  # Never substitute an unverified current document.
+            break
+    return dict(
+        step_id=step_id,
+        request_fields=fields,
+        sr_events=events,
+        locations=locations,
+        decisions=[d for d in s.rows(cid, 3) if d["step_id"] == step_id] if 3 in s.stages[cid] else None,
+    )

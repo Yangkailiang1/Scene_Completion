@@ -12,9 +12,6 @@ export function keyFor(r: Row) {
     r.slot === "data.entity" ? targets(r) : [],
   ]);
 }
-export function label(m: Row) {
-  return m.step_label || "交互 " + m.ordinal + " · " + m.step_id;
-}
 export function actor(view: Row, id: string) {
   return view.actors?.find((a: Row) => a.id === id)?.name || id;
 }
@@ -108,3 +105,62 @@ export const results: Record<string, string> = {
   empty_list: "返回空列表并结束",
   end: "本分支结束",
 };
+
+const verbs: Record<string, string> = {
+  C: "创建",
+  U: "更新",
+  D: "删除",
+  "R.R_list": "查询",
+  "R.R_detail": "查看",
+  Publish: "发布",
+  Offline: "下线",
+  Bind: "绑定",
+  Unbind: "解绑",
+  HighRisk: "高危操作",
+};
+
+export function numberLabel(m: Row) {
+  return m.step_label || "交互 " + m.ordinal;
+}
+
+function operationTitle(view: Row, op: Row) {
+  const id = op.target.split(".")[0];
+  const entity = view.entities?.find((e: Row) => e.id === id)?.name || id;
+  const suffix =
+    op.operation === "R.R_list"
+      ? "列表"
+      : op.operation === "R.R_detail"
+        ? "详情"
+        : "";
+  return (verbs[op.operation] || op.operation) + entity + suffix;
+}
+
+export function messageTitle(view: Row, m: Row): string {
+  const response = m.kind === "response";
+  const request = response
+    ? view.interactions.find((x: Row) => x.step_id === m.request_id)
+    : m;
+  const operations: Row[] = request?.operations || [];
+  if (operations.length) {
+    const titles = operations.map((op) =>
+      response ? verbs[op.operation] || op.operation : operationTitle(view, op),
+    );
+    const summary = [...new Set(titles)].join("、");
+    return response ? "返回" + summary + "结果" : summary;
+  }
+  const phrase = m.text
+    ?.replace(/^R\d+[.、\s]+/i, "")
+    .split(/[，。；：、\n]/)[0]
+    ?.trim();
+  if (
+    phrase &&
+    !/https?:|HTTP |\/[\w-]+|[{}=]|(?:body|header|path|query)\./i.test(phrase)
+  )
+    return phrase;
+  return response ? "返回结果" : "发起请求";
+}
+
+export function concise(text: string, limit = 24) {
+  const chars = Array.from(text);
+  return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : text;
+}

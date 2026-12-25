@@ -12,65 +12,12 @@ import {
   url,
   Warn,
 } from "./common";
-import { Review, missing } from "./Issues";
+import { Review } from "./Issues";
 import { Origins } from "./Origins";
 import { CaseSsd, Outcomes } from "./ssd/CaseSsd";
-import { anchors, Anchor, keyFor, label, roleNote, located } from "./ssd/model";
+import { anchors, numberLabel, roleNote, located } from "./ssd/model";
 
-function DecisionList({
-  ctx,
-  root,
-  cid,
-  step,
-  locked,
-}: {
-  ctx: Context;
-  root: string;
-  cid: string;
-  step: string;
-  locked: boolean;
-}) {
-  const data = useRead<Row[]>(
-    root + "/cases/" + url(cid) + "/stages/3",
-    ctx.version,
-    true,
-  );
-  return (
-    <div className="pad">
-      <h3>交互判定 · {step}</h3>
-      {!locked && (
-        <button onClick={() => missing(ctx, { case_id: cid, step_id: step })}>
-          记录漏报
-        </button>
-      )}
-      {data.error && <Warn text={data.error} />}
-      {data.value
-        ?.filter((x) => x.step_id === step)
-        .map((x) => (
-          <section key={x.decision_id}>
-            <Tag value={x.status || "removed"} />
-            {name(x.concern)}
-            <p>{x.explanation}</p>
-            {x.status === "skipped" && !locked && (
-              <button
-                onClick={() =>
-                  missing(ctx, {
-                    case_id: cid,
-                    step_id: step,
-                    decision_id: x.decision_id,
-                    expected_group: x.group,
-                    expected_concern: x.concern,
-                  })
-                }
-              >
-                记录误跳过
-              </button>
-            )}
-          </section>
-        ))}
-    </div>
-  );
-}
+import { Distribution, Interaction } from "./ssd/Interaction";
 
 function Detail({
   ctx,
@@ -100,7 +47,6 @@ function Detail({
       <div className="detail">
         <div className="line">
           <Tag value={r.concern} />
-          <small>{r.template_id}</small>
         </div>
         <h2>{r.reason.split("，涉及字段")[0]}</h2>
         {d && (
@@ -143,21 +89,26 @@ function Detail({
           </div>
         ))}
         <Outcomes r={r} />
-        <p>
-          <small>
-            识别 · {r.step_id}
-            <br />
-            挂载 · {r.mount_step_id} / {name(r.slot)}
-            <br />
-            分叉 ·{" "}
-            {r.branch.after_step_id
-              ? r.branch.after_step_id + " 后"
-              : "首步前"}{" "}
-            {r.branch.replaces && " · 替代 " + r.branch.replaces}
-          </small>
-        </p>
-        {r.targets && <p>目标　{r.targets.join("、")}</p>}
-        {r.related && <p>关联　{r.related.join("、")}</p>}
+        <details>
+          <summary>识别与挂载依据</summary>
+          <p>
+            <small>
+              模板 · {r.template_id}
+              <br />
+              识别 · {r.step_id}
+              <br />
+              挂载 · {r.mount_step_id} / {name(r.slot)}
+              <br />
+              分叉 ·{" "}
+              {r.branch.after_step_id
+                ? r.branch.after_step_id + " 后"
+                : "首步前"}{" "}
+              {r.branch.replaces && " · 替代 " + r.branch.replaces}
+            </small>
+          </p>
+          {r.targets && <p>目标　{r.targets.join("、")}</p>}
+          {r.related && <p>关联　{r.related.join("、")}</p>}
+        </details>
         {trace.error && <Warn text={trace.error} />}
         <Json title="完整场景" data={detail.scenario} />
         {!locked && ctx.revise && (
@@ -175,8 +126,8 @@ function Detail({
         ) : (
           <Review ctx={ctx} row={{ ...r, review: detail.review }} />
         )}
-        <section>
-          <h3>判定与证据</h3>
+        <details>
+          <summary>判定与证据</summary>
           <p>
             {name(r.group)} / {name(r.concern)}
           </p>
@@ -195,9 +146,9 @@ function Detail({
           )}
           {t?.missing_decisions.length > 0 && <Warn text="判定链不完整" />}
           {t && <Origins trace={t} row={r} />}
-        </section>
-        <section>
-          <h3>逐步追溯</h3>
+        </details>
+        <details>
+          <summary>逐步追溯</summary>
           {t &&
             steps.map((s, i) => (
               <Json
@@ -207,7 +158,7 @@ function Detail({
               />
             ))}
           <Json title="历史核验" data={detail.history} />
-        </section>
+        </details>
       </div>
     </>
   );
@@ -309,7 +260,11 @@ export function Scenarios({
       ([k, v]) => !v || x[k === "step_id" && mount ? "mount_step_id" : k] === v,
     );
   const visible = list.filter(
-    (x) => match(x) && (!location || keyFor(x) === location),
+    (x) =>
+      match(x) &&
+      (!location ||
+        (x.mount_step_id === location &&
+          (delta.get(x.scenario_id)?.kind === "removed") === removed)),
   );
   const selected = visible.find((x) => x.scenario_id === id);
   const detail = useRead(
@@ -368,34 +323,14 @@ export function Scenarios({
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  function onAnchor(g: Anchor) {
-    if (g.key === location) {
-      focus("");
-      pick("");
-      setBaseChart(removed);
-      return;
-    }
-    const hits = g.rows.filter(
-      (r) =>
-        match(r) &&
-        (!diff ||
-          (delta.has(r.scenario_id) &&
-            (!removed || delta.get(r.scenario_id)?.kind === "removed"))),
-    );
-    if (!hits.length) {
-      if (!diff) {
-        set({});
-        focus(g.key);
-        inspect("");
-        pick(g.rows.length === 1 ? g.rows[0].scenario_id : "");
-      }
-      return;
-    }
-    focus(g.key);
+  function onAnchor(stepId: string) {
+    focus(location === stepId ? "" : stepId);
     inspect("");
     setBaseChart(removed);
-    pick(hits.length === 1 ? hits[0].scenario_id : "");
+    pick("");
   }
+  const inspected = view?.interactions.find((m: Row) => m.step_id === step);
+  const focused = groups.filter((g) => g.message?.step_id === location);
   const shown = view ? anchors(view, visible) : [];
   const loading =
     (removed ? !previous.value : !source.value) &&
@@ -404,11 +339,19 @@ export function Scenarios({
   const side = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (side.current) side.current.scrollTop = 0;
-  }, [id, step, cid]);
+  }, [id, step, cid, location]);
 
   const selectionRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    selectionRef.current?.scrollIntoView?.({ block: "nearest" });
+    const button = selectionRef.current;
+    const list = button?.closest(".list");
+    if (!button || !list) return;
+    const box = list.getBoundingClientRect(),
+      item = button.getBoundingClientRect();
+    const top = box.top + (list.querySelector("h3")?.clientHeight || 0);
+    if (item.top < top) list.scrollTop += item.top - top;
+    else if (item.bottom > box.bottom)
+      list.scrollTop += item.bottom - box.bottom;
   }, [id, !!selected]);
   const searchRows = [
     ...(links.value || []).filter((x) => !diff || delta.has(x.scenario_id)),
@@ -605,6 +548,15 @@ export function Scenarios({
             {options(list.map((r) => r[k]))}
           </select>
         ))}
+        {location && (
+          <button
+            aria-label="清除挂载交互筛选"
+            onClick={() => onAnchor(location)}
+          >
+            挂载于{" "}
+            {focused[0]?.message ? numberLabel(focused[0].message) : location} ×
+          </button>
+        )}
         <button onClick={reset}>重置筛选</button>
       </div>
       {err && <Warn text={err} />}
@@ -634,7 +586,7 @@ export function Scenarios({
               {shown.map((g) => (
                 <div key={g.key}>
                   <h4>
-                    {g.message ? label(g.message) + " · " : ""}
+                    {g.message ? numberLabel(g.message) + " · " : ""}
                     {g.title} · {g.rows.length}
                   </h4>
                   {g.rows.map((r) => (
@@ -644,8 +596,8 @@ export function Scenarios({
                       ref={id === r.scenario_id ? selectionRef : null}
                       onClick={() => {
                         inspect("");
-                        setBaseChart(false);
-                        pick(r.scenario_id);
+                        setBaseChart(location ? removed : false);
+                        pick(id === r.scenario_id ? "" : r.scenario_id);
                       }}
                     >
                       <div className="line">
@@ -679,6 +631,7 @@ export function Scenarios({
               groups={groups}
               r={active}
               selected={location}
+              inspected={step}
               filtered={
                 new Set(
                   visible
@@ -692,14 +645,20 @@ export function Scenarios({
               }
               onAnchor={onAnchor}
               onStep={(s) => {
-                inspect(s);
-                if (!removed) pick("");
+                inspect(s === step ? "" : s);
+                setBaseChart(removed);
+                pick("");
               }}
               reset={reset}
             />
             <div className="panel rr-side" ref={side}>
-              {step ? (
-                <DecisionList {...{ ctx, root, cid, step, locked }} />
+              {inspected ? (
+                <Interaction
+                  key={JSON.stringify([root, cid, step])}
+                  {...{ ctx, root, view, locked }}
+                  message={inspected}
+                  groups={groups.filter((g) => g.message === inspected)}
+                />
               ) : selected && active ? (
                 <Detail
                   key={JSON.stringify([root, id])}
@@ -711,12 +670,14 @@ export function Scenarios({
               ) : (
                 <div className="pad">
                   <h3>{view.case_name}</h3>
-                  <p>
-                    {location
-                      ? groups.find((g) => g.key === location)?.concerns
-                      : "选择左侧异常或图中标记，查看分支条件与系统反馈。"}
-                  </p>
-                  <small>点击交互查看判定和漏报入口</small>
+                  {location && focused.length > 0 && (
+                    <>
+                      <p>{numberLabel(focused[0].message!)} · 挂载分布</p>
+                      <Distribution groups={focused} />
+                    </>
+                  )}
+                  <p>选择左侧异常，查看触发条件与系统反馈。</p>
+                  <small>点击箭头查看交互详情，点击数字筛选异常。</small>
                 </div>
               )}
             </div>

@@ -16,7 +16,7 @@ from .discovery import Catalog
 from .evaluation_reader import publications
 from .reviews import Book, Missing, Review
 from .revisions import register
-from .ssd import case_ssd, presentation
+from .ssd import case_ssd, interaction_detail, presentation
 from .stats import review_digest, stats
 from .storage import Error, ensure, get, safe
 from .trace import find, trace
@@ -132,6 +132,10 @@ def create_app(root=ROOT):
     @app.get(R + "/cases/{cid}/ssd")
     def ssd(cid: str, b=Depends(current)):
         return metadata(b.s) | case_ssd(b.db, b.s, cid)
+
+    @app.get(R + "/cases/{cid}/ssd/interaction")
+    def interaction(cid: str, step_id: str, b=Depends(current)):
+        return metadata(b.s) | interaction_detail(b.db, b.s, cid, step_id)
 
     @app.get(R + "/cases/{cid}/stages/{step}")
     def stages(cid: str, step: int, request: Request, b=Depends(current)):
