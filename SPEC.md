@@ -321,7 +321,7 @@ sequenceDiagram
 
 ## 5. 输出与验收
 
-以[最终输出 Schema](contracts/07_scenarios.schema.json)为准，配套[完整示例](examples/contract/07_scenarios.json)。根对象包含 `version`、`project_id`、`run_id`、`input_revision`、`template_revision`、`complete`、`scenarios[]`。`complete` 表示完整项目是否按 §2.5 完成。主路径在输入中只保存一次。下游使用 `case_id` 查找用例，按 `prefix` 复原步骤，再添加 `reason` 与 `response`。`vertical` 场景以 `role` 为异常分支的实际角色。
+以[最终输出 Schema](contracts/07_scenarios.schema.json)为准，配套[完整示例](examples/contract/07_scenarios.json)。根对象包含 `version`、`project_id`、`run_id`、`input_revision`、`template_revision`、`complete`、`scenarios[]`。`complete` 表示完整项目是否按 §2.5 完成。主路径在输入中只保存一次。新版根和每条场景含 `scenario_format="rr-path-v2"`。分片为数组。按[完整路径](docs/v2.2-scenario-spec.md)输出 case_name、trigger、steps 和 outcomes。历史场景按 prefix 只读恢复。[用例 SSD](docs/v2.2-use-case-ssd-spec.md) 用 01 画全图、07 叠加分支。`vertical` 场景以 `role` 为异常分支的实际角色。
 
 | 场景字段 | 含义 |
 |---|---|

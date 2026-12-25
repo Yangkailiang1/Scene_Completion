@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用例 SSD 联动示意 · V2.2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f8;color:#1b3046;font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+header,nav,.between,.legend,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{background:#142e47;color:white;padding:15px 24px}header b{font-size:17px;letter-spacing:.5px}header span{color:#bcd0e7;font-size:13px}
+main{max-width:1720px;padding:18px;margin:auto}nav{margin-bottom:16px}
+select,button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #d5deea;border-radius:7px;padding:6px 11px}select{font-weight:600;max-width:100%}button:hover,button:focus-visible{border-color:#2467b8;outline:2px solid #adcdfd}
+.grid{display:grid;grid-template-columns:265px minmax(420px,1fr) 300px;gap:12px;align-items:start}
+section,aside{background:white;border:1px solid #dae3ed;border-radius:12px;overflow:hidden}h2{font-size:15px;margin:0}h3{font-size:18px;line-height:1.5;margin:8px 0}
+.head{padding:14px 16px;border-bottom:1px solid #e1e7ee;min-height:56px}.note,small,footer{color:#60748c;font-size:12px}footer{margin:14px 3px}#items{padding:8px;max-height:calc(100vh - 231px);min-height:350px;overflow:auto}
+.entry{display:block;text-align:left;width:100%;border:1px solid transparent;padding:9px 10px;line-height:1.45}.entry small{display:block;margin-bottom:4px}.entry[aria-pressed=true]{background:#e9f2ff;border-color:#9cbff3;color:#144e9c}.entry[aria-pressed=true] small{color:#2465af}
+.group{padding:8px 10px;font-size:12px;font-weight:650;color:#536b86}.legend{justify-content:flex-start;font-size:12px;padding:10px 16px;color:#526d8d;gap:14px}.legend b{color:#1552a5}.legend strong{color:#ac500a}
+.scroll{overflow:auto;max-height:calc(100vh - 270px);min-height:370px;padding:0 12px 12px}.chart{position:relative;isolation:isolate}.life{position:absolute;top:24px;bottom:0;border-left:1px dashed #9eb2c8;z-index:-1}
+.parties{position:sticky;top:0;z-index:2;background:white;display:grid;gap:0;text-align:center;padding:4px 0 14px}.party{background:#ecf3fa;border:1px solid #aec5df;margin:auto;border-radius:7px;font-weight:600;padding:8px 16px}
+.msg{position:relative;padding:10px 0 20px}.label{text-align:center;font-size:14px;margin:auto;background:white;width:max-content;max-width:85%;padding:2px 6px;overflow-wrap:anywhere}
+.line{border-top:2px solid #456682;position:relative;margin:10px 0}.dashed{border-top-style:dashed}.line:after{content:"";position:absolute;top:-6px;right:0;border-left:9px solid #456682;border-top:5px solid transparent;border-bottom:5px solid transparent}.left:after{right:auto;left:0;transform:rotate(180deg)}
+.dim .line,.dim .label{opacity:.52}.focus .line{border-top-color:#2464c1}.focus .label{color:#144d99;font-weight:600}.badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.chip{background:#edf4ff;border-color:#c5d8f3;color:#194f92;font-size:12px;padding:4px 8px;font-weight:500}.chip span{display:block;font-size:11px;font-weight:400;line-height:1.65}.chip.on{background:#1857a6;border-color:#1857a6;color:#fff}
+.alt{margin:2px 9px 14px;background:#fff7e9;border:1px solid #ebad63;border-left:4px solid #d68224;padding:12px 14px;color:#794008;border-radius:7px}.alt strong{display:block;margin-bottom:5px}.alt span{font-size:12px}
+#details{padding:16px;overflow-wrap:anywhere}#details p{margin:7px 0 15px}#details small{display:block}.choice{margin-top:14px;border-top:1px solid #e0e7ee;padding-top:12px}
+.guide{color:#55708d;padding:12px 15px;border-top:1px solid #e0e7ee;font-size:13px}.sub{display:flex;gap:8px;align-items:center}.sub button{font-size:12px}
+@media(max-width:1100px){.grid{grid-template-columns:240px minmax(0,1fr)}#right{grid-column:2}#left{grid-row:1/3}.scroll{max-height:none}#items{max-height:none}}
+@media(max-width:700px){main{padding:9px}.grid{display:flex;flex-direction:column}.grid>*{width:100%}#items{min-height:0;max-height:225px}header{padding:12px}nav{margin-bottom:8px}}
+</style>
+<header><b>场景核验　/　用例 SSD</b><span>V2.2 交互示意 · 本地只读</span></header>
+<main>
+<nav><div class="controls"><select id="cases" aria-label="选择用例"></select><span id="summary"></span></div><button id="reset">查看全图 · 清除选择</button></nav>
+<div class="grid">
+<aside id="left"><div class="head between"><h2>异常场景</h2><span id="count" class="note"></span></div><div id="items"></div></aside>
+<section><div class="head between"><h2>完整 RR 主成功路径</h2><div class="sub"><span id="mode" class="note"></span></div></div>
+<div class="legend"><b>● 挂载位置 · 场景数</b><strong>alt 选中分支</strong><span>虚线为返回</span></div>
+<div class="scroll"><div id="graph" class="chart"></div></div>
+<div class="guide" id="hint"></div></section>
+<aside id="right"><div class="head between"><h2>异常详情</h2><span id="tag" class="note"></span></div><div id="details" aria-live="polite"></div></aside>
+</div>
+<footer>示意范围为左侧场景、完整 SSD 和右侧详情联动。商城示例来自 V2.1.0 锁定基线。多步示例为测试数据。不会保存核验决定。</footer>
+</main>
+<script>
+const cases=[{"title": "UC-003 · 更新商品", "actors": ["商家", "MiniMallPlatform"], "msg": [["RR-003-REQ", 0, 1, "R1", "更新商品请求", false], ["RR-003-RES", 1, 0, "R3", "返回更新商品成功", true]], "rows": [{"step_id": "RR-003-REQ", "concern": "horizontal", "template_id": "out_of_scope", "reason": "用户尝试访问其他用户的商品", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "拒绝访问并提示无权限", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "misuse", "template_id": "no_change", "reason": "未修改商品的任何内容就提交", "mount_step_id": "RR-003-RES", "slot": "receiver", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ", "replaces": "RR-003-RES"}, "action": "stop", "response": "提示未修改任何内容", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "misuse", "template_id": "unsaved_exit", "reason": "编辑商品时未保存就退出", "mount_step_id": "RR-003-RES", "slot": "receiver", "branch": {"fragment": "alt", "position": "before", "after_step_id": null}, "action": "confirm_leave", "response": "提示内容未保存，确认离开则放弃编辑，取消则继续编辑", "prefix": []}, {"step_id": "RR-003-REQ", "concern": "input", "template_id": "request_invalid", "event_id": "A_S2-validation", "reason": "输入数据校验失败，涉及字段为path.productId（缺失、类型不符合 string、格式不符合 ^P[0-9]{4}$）、body.name（缺失、类型不符合 string、长度小于 1、长度大于 50）、body.price（缺失、类型不符合 number、数值小于 0、数值大于 10000）、body.productType（类型不符合 string、取值超出 [STANDARD, SERVICE]）", "mount_step_id": "RR-003-REQ", "slot": "data", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ", "event_id": "A_S2-validation"}, "action": "stop", "response": "提示输入数据校验失败，请检查并重新输入", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "target_object", "template_id": "not_found", "reason": "指定的商品不存在", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "提示目标对象不存在", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "single_entity", "template_id": "unique", "reason": "同一商家下已存在同名商品", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "提示同一商家下已存在同名商品", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "single_entity", "template_id": "state", "reason": "商品不在 DRAFT 状态，不能更新或删除", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "提示商品不在 DRAFT 状态，不能更新或删除", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "single_entity", "template_id": "state", "reason": "更新时改变了不可修改的商品类型", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "提示更新时改变了不可修改的商品类型", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "single_entity", "template_id": "attribute_relation", "reason": "服务商品的价格低于 1", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "提示服务商品的价格低于 1", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "single_entity", "template_id": "state", "reason": "商品版本校验未通过", "mount_step_id": "RR-003-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ"}, "action": "stop", "response": "提示商品版本校验未通过", "prefix": ["RR-003-REQ"]}, {"step_id": "RR-003-REQ", "concern": "database", "template_id": "database_failure", "event_id": "A_S4-database", "reason": "更新商品时数据库操作执行失败", "mount_step_id": "RR-003-REQ", "slot": "receiver", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-003-REQ", "event_id": "A_S4-database"}, "action": "stop", "response": "提示数据库操作失败，请稍后重试", "prefix": ["RR-003-REQ"]}]}, {"title": "UC-005 · 发布商品", "actors": ["商家", "MiniMallPlatform"], "msg": [["RR-005-REQ", 0, 1, "R1", "发布商品请求", false], ["RR-005-RES", 1, 0, "R3", "返回发布商品成功", true]], "rows": [{"step_id": "RR-005-REQ", "concern": "misuse", "template_id": "confirm_action", "reason": "用户可能误触发布操作（商品）", "mount_step_id": "RR-005-RES", "slot": "receiver", "branch": {"fragment": "alt", "position": "before", "after_step_id": null}, "action": "confirm_action", "response": "请求二次确认，确认后才执行，取消则不执行", "prefix": []}, {"step_id": "RR-005-REQ", "concern": "input", "template_id": "request_invalid", "event_id": "A_S2-validation", "reason": "输入数据校验失败，涉及字段为path.productId（缺失、类型不符合 string、格式不符合 ^P[0-9]{4}$）", "mount_step_id": "RR-005-REQ", "slot": "data", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-005-REQ", "event_id": "A_S2-validation"}, "action": "stop", "response": "提示输入数据校验失败，请检查并重新输入", "prefix": ["RR-005-REQ"]}, {"step_id": "RR-005-REQ", "concern": "single_entity", "template_id": "state", "reason": "商品不在 DRAFT 状态，不能发布", "mount_step_id": "RR-005-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-005-REQ"}, "action": "stop", "response": "提示商品不在 DRAFT 状态，不能发布", "prefix": ["RR-005-REQ"]}, {"step_id": "RR-005-REQ", "concern": "single_entity", "template_id": "state", "reason": "待发布商品价格不大于 0", "mount_step_id": "RR-005-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-005-REQ"}, "action": "stop", "response": "提示待发布商品价格不大于 0", "prefix": ["RR-005-REQ"]}, {"step_id": "RR-005-REQ", "concern": "single_entity", "template_id": "state", "reason": "待发布商品名称为空", "mount_step_id": "RR-005-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-005-REQ"}, "action": "stop", "response": "提示待发布商品名称为空", "prefix": ["RR-005-REQ"]}, {"step_id": "RR-005-REQ", "concern": "single_entity", "template_id": "state", "reason": "商品版本校验未通过", "mount_step_id": "RR-005-REQ", "slot": "data.entity", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-005-REQ"}, "action": "stop", "response": "提示商品版本校验未通过", "prefix": ["RR-005-REQ"]}, {"step_id": "RR-005-REQ", "concern": "database", "template_id": "database_failure", "event_id": "A_S4-database", "reason": "发布商品时数据库操作执行失败", "mount_step_id": "RR-005-REQ", "slot": "receiver", "branch": {"fragment": "alt", "position": "after", "after_step_id": "RR-005-REQ", "event_id": "A_S4-database"}, "action": "stop", "response": "提示数据库操作失败，请稍后重试", "prefix": ["RR-005-REQ"]}]}, {"title": "多步示例 · 模型与外部服务", "actors": ["用户", "目标系统", "外部模型", "外部服务"], "msg": [["s1", 0, 1, "s1", "提交业务请求", false], ["a", 1, 2, "a", "请求补全文本", false], ["b", 2, 1, "b", "返回补全结果", true], ["d", 1, 3, "d", "请求同步", false], ["e", 3, 1, "e", "返回同步成功", true], ["s2", 1, 0, "s2", "返回业务成功", true]], "rows": [{"step_id": "b", "mount_step_id": "b", "slot": "sender", "template_id": "timeout", "concern": "unavailable", "reason": "等待模型响应超时", "response": "提示外部服务不可用，请稍后重试", "prefix": ["s1", "a"], "branch": {"after_step_id": "a", "position": "replace", "replaces": "b"}, "action": "stop"}, {"step_id": "b", "mount_step_id": "b", "slot": "data", "template_id": "llm_data", "concern": "input", "reason": "模型返回的数据不符合预期格式", "response": "提示模型返回数据格式不符合要求，请重试", "prefix": ["s1", "a", "b"], "branch": {"after_step_id": "b", "position": "after", "replaces": null}, "action": "stop"}, {"step_id": "e", "mount_step_id": "e", "slot": "sender", "template_id": "timeout", "concern": "unavailable", "reason": "等待外部服务响应超时", "response": "提示外部服务不可用，请稍后重试", "prefix": ["s1", "a", "b", "d"], "branch": {"after_step_id": "d", "position": "replace", "replaces": "e"}, "action": "stop"}]}];
+const $=s=>document.getElementById(s);
+const slots={sender:'发送方',receiver:'接收方',data:'数据','data.entity':'实体'};
+const labels={single_entity:'单实体约束',misuse:'用户误操作',input:'输入数据异常',horizontal:'水平越权',target_object:'目标对象',database:'数据库执行失败',unavailable:'服务不可用'};
+const title=r=>r.reason.split('，涉及字段')[0];
+const words=r=>r.template_id==='llm_data'?'模型返回格式异常':labels[r.concern]||r.concern;
+let c,chosen=null,filter='';
+$('cases').innerHTML=cases.map((c,i)=>'<option value="'+i+'">'+c.title+'</option>').join('');
+function selectCase(){c=cases[+$('cases').value];chosen=null;filter='';draw();$('items').scrollTop=0;document.querySelector('.scroll').scrollTo(0,0)}
+$('cases').onchange=selectCase;
+$('reset').onclick=()=>{chosen=null;filter='';draw()};
+function key(r){return r.mount_step_id+'|'+r.slot}
+function show(r){return c.msg.find(m=>m[0]===r)[3]}
+function alt(){
+ return '<div class="alt" id="active"><strong>alt　'+title(chosen)+'</strong><span>'+c.actors[1]+' → '+c.actors[0]+'</span><div>'+chosen.response+'</div></div>'
+}
+function draw(){
+ const previousTop=$('items').scrollTop; const n=c.actors.length,arr=c.rows.filter(r=>!filter||filter===key(r));
+ const groups=new Map();
+ c.rows.forEach(r=>{if(!groups.has(key(r)))groups.set(key(r),[]);groups.get(key(r)).push(r)});
+ $('summary').textContent=c.msg.length+' 次交互 · '+groups.size+' 个挂载位置 · '+c.rows.length+' 条异常';
+ $('count').textContent=arr.length+' / '+c.rows.length;
+ $('mode').textContent=chosen?'选中一条 · 浅色为正常对照':'全部异常挂载位置';
+ let sidebar='',diagram='<div class="parties" style="grid-template-columns:repeat('+n+',1fr)">'+c.actors.map(a=>'<div class="party">'+a+'</div>').join('')+'</div>';
+ const cx=i=>100*(i+.5)/n;
+ c.actors.forEach((a,i)=>diagram+='<div class="life" style="left:'+cx(i)+'%"></div>');
+ if(chosen&&!chosen.branch.after_step_id)diagram+=alt();
+ c.msg.forEach(([id,a,b,step,label,reply])=>{
+ let points='';
+ for(const slot in slots){
+ const k=id+'|'+slot,rows=groups.get(k);
+ if(!rows)continue;
+ const desc=slots[slot]+(slot==='receiver'?' · '+c.actors[b]:slot==='sender'?' · '+c.actors[a]:slot==='data.entity'?' · 商品':'');
+ const tip=[...new Set(rows.map(words))].map(w=>w+(new Set(rows.map(words)).size>1?' '+rows.filter(r=>words(r)===w).length:'')).join(' · ');
+ points+='<button class="chip '+((chosen&&key(chosen)===k)||filter===k?'on':'')+'" data-anchor="'+k+'" title="'+tip+'">'+desc+'　'+rows.length+'<span>'+tip+'</span></button>';
+ if(filter&&filter!==k)continue;
+ sidebar+='<div class="group">'+step+'　'+desc+' · '+rows.length+'</div>';
+ rows.forEach(r=>sidebar+='<button class="entry" data-sid="'+c.rows.indexOf(r)+'" aria-pressed="'+(chosen===r)+'"><small>'+words(r)+'</small>'+title(r)+'</button>')
+ }
+ const passed=!chosen||chosen.prefix.includes(id), marked=chosen?.mount_step_id===id;
+ const note=chosen&&!passed?(chosen.branch.replaces===id?' · 被替代':' · 未执行'):'';
+ const text=chosen?.template_id==='llm_data'&&marked?'收到模型返回数据':label;
+ diagram+='<div class="msg '+(!passed?'dim ':'')+(marked?'focus':'')+'"><div class="label"><small>'+step+note+'</small>　'+text+'</div><div class="line '+(a>b?'left ':'')+(reply?'dashed':'')+'" style="margin-left:'+Math.min(cx(a),cx(b))+'%;width:'+Math.abs(cx(a)-cx(b))+'%"></div><div class="badges">'+points+'</div></div>';
+ if(chosen?.branch.after_step_id===id)diagram+=alt()
+ });
+ $('items').innerHTML=sidebar;$('items').scrollTop=previousTop;
+ const graph=$('graph');graph.style.minWidth=(n===2?325:640)+'px';graph.innerHTML=diagram;
+ $('hint').textContent=filter?'仅列出该挂载位置的异常。再次点击蓝色标记可取消筛选。':'点击左侧异常查看分支，或点击蓝色标记查看同位置的全部异常。';
+ $('items').querySelectorAll('button').forEach(el=>el.onclick=()=>{chosen=c.rows[+el.dataset.sid];draw();$('active').scrollIntoView({block:'nearest'});$('items').querySelector('[aria-pressed=true]').focus({preventScroll:true})});
+ graph.querySelectorAll('button').forEach(el=>el.onclick=()=>{const k=el.dataset.anchor;filter=filter===k?'':k;chosen=filter&&groups.get(k).length===1?groups.get(k)[0]:null;draw();$('items').scrollTop=0});
+ $('tag').textContent=chosen?words(chosen):'';
+ if(!chosen){
+ $('details').innerHTML=filter?'<h3>此处有 '+arr.length+' 条异常</h3><p>从左侧选一条展开。</p>':'<h3>先查看整条路径</h3><p>左侧按挂载交互和四元组元素分组。图上数字是该位置的异常场景数。</p><p class="note">切换异常不会隐藏其他交互。关注点标记和实际分叉位置可能不同。</p>';return
+ }
+ const r=chosen,b=r.branch;
+ const when=b.position==='before'?show(r.step_id)+' 之前':b.position==='replace'?'替代 '+show(b.replaces):show(b.after_step_id)+' 之后';
+ const location=show(r.mount_step_id)+' · '+slots[r.slot];
+ const end={stop:'本分支结束',confirm_leave:'确认离开则放弃编辑，取消则继续编辑',confirm_action:'确认后执行，取消则不执行'}[r.action];
+ $('details').innerHTML='<small>触发条件</small><h3>'+r.reason+'</h3><small>系统处理</small><p>'+r.response+'</p><small>后续结果</small><p>'+end+'</p><div class="choice"><small>识别交互</small>'+show(r.step_id)+'<p></p><small>挂载位置</small>'+location+'<p></p><small>实际分叉</small>'+when+(r.event_id?'<p></p><small>辅助事件</small>'+r.event_id:'')+'</div>'
+}
+selectCase()
+</script></html>
